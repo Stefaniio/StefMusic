@@ -9,6 +9,11 @@ switch. The app is designed for Windows; Linux builds are not validated yet.
 
 ![StefMusic main window](docs/screenshots/main.png)
 
+## Download
+
+- [Latest Windows release](https://github.com/Stefaniio/StefMusic/releases/tag/v0.1.0)
+- Source: [github.com/Stefaniio/StefMusic](https://github.com/Stefaniio/StefMusic)
+
 ## Features
 
 - Turntable-style playback with vinyl colours, tonearm, dot-matrix display and
