@@ -1,0 +1,570 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>StefMusic</title>
+<link rel="stylesheet" href="./styles/base.css" />
+<link rel="stylesheet" href="./styles/device.css" />
+<link rel="stylesheet" href="./styles/views.css" />
+<link rel="stylesheet" href="./styles/theme.css" />
+</head>
+<body>
+  <div id="viewport">
+    <!-- 全屏时的封面模糊底 -->
+    <canvas id="fsBackdrop" aria-hidden="true"></canvas>
+    <div class="fs-veil" aria-hidden="true"></div>
+
+    <div id="stage">
+
+      <!-- ============ 主界面：唱片机 ============ -->
+      <div class="deck" id="deck">
+        <!-- 唱盘 -->
+        <div class="platter" id="platter">
+          <div class="vinyl-rotor" id="vinylRotor">
+            <div class="vinyl" id="vinyl">
+              <div class="grooves"></div>
+              <div class="label" id="label">
+                <div class="label-art" id="labelArt"></div>
+                <img id="coverImg" alt="" draggable="false" />
+                <div class="label-tint" id="labelTint"></div>
+              </div>
+              <div class="spindle"></div>
+            </div>
+          </div>
+          <div class="sheen"></div>
+          <div class="platter-edge"></div>
+        </div>
+
+        <!-- 唱臂 -->
+        <div class="tonearm" id="tonearm">
+          <div class="arm-base">
+            <span class="base-plate"></span>
+          </div>
+          <div class="arm-bearing"></div>
+          <div class="arm-rotor" id="armRotor">
+            <div class="counterweight"></div>
+            <!-- 臂管用 SVG 一笔画出，拐弯处是连续的圆角连接 -->
+            <svg class="arm-tube" viewBox="-100 -100 200 700" width="200" height="700" aria-hidden="true">
+              <!-- 底管投影：用偏移的深色描边模拟，避免 filter 每帧重算 -->
+              <path d="M 0 -70 L 0 385 Q 0 410 -11 432 L -49 510" fill="none" stroke="rgba(0,0,0,0.32)"
+                    stroke-width="30" stroke-linecap="round" stroke-linejoin="round"
+                    transform="translate(6,9)"/>
+              <!-- 底管 -->
+              <path d="M 0 -70 L 0 385 Q 0 410 -11 432 L -49 510" fill="none" stroke="#a9afb7"
+                    stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+              <!-- 背光侧暗部 -->
+              <path d="M 0 -70 L 0 385 Q 0 410 -11 432 L -49 510" fill="none" stroke="rgba(38,42,47,0.6)"
+                    stroke-width="11" stroke-linecap="round" stroke-linejoin="round"
+                    transform="translate(8,0)"/>
+              <!-- 迎光侧高光 -->
+              <path d="M 0 -70 L 0 385 Q 0 410 -11 432 L -49 510" fill="none" stroke="rgba(255,255,255,0.9)"
+                    stroke-width="8" stroke-linecap="round" stroke-linejoin="round"
+                    transform="translate(-6,0)"/>
+            </svg>
+            <div class="elbow">
+              <div class="headshell">
+                <span class="cartridge"></span>
+                <span class="stylus"></span>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 右面板 -->
+        <div class="panel">
+          <button class="mini-btn" id="btnFullscreen" title="沉浸全屏">
+            <span class="ico" data-icon="expand"></span>
+          </button>
+          <button class="mini-btn" id="btnSynthBtn" title="均衡器 (4)">
+            <span class="ico" data-icon="queue"></span>
+          </button>
+
+          <div class="knob-block" id="knobBlock" title="均衡器">
+            <div class="knob" id="knob">
+              <div class="knob-ticks"></div>
+              <div class="knob-rotor">
+                <div class="knob-side"></div>
+                <div class="knob-face"></div>
+                <i class="knob-mark"></i>
+              </div>
+              <div class="knob-shade"></div>
+              <div class="knob-center" id="knobCenter" title="点击切换下一档"></div>
+              <i class="knob-sec s3" data-pos="3"></i>
+              <i class="knob-sec s2" data-pos="2"></i>
+              <i class="knob-sec s1" data-pos="1"></i>
+              <i class="knob-sec s0" data-pos="0"></i>
+            </div>
+          </div>
+          <div class="knob-dots"><i></i><i></i><i></i><i></i></div>
+
+          <div class="signature" id="signature" title="双击自定义个性签名">Stefaniio</div>
+
+          <div class="switches">
+            <div class="sw" data-sw="repeat" title="循环播放 (G)">
+              <span class="ico" data-icon="repeat"></span>
+              <button class="toggle"><span class="led"></span><span class="cap"></span></button>
+            </div>
+            <div class="sw" data-sw="shuffle" title="随机播放 (R)">
+              <span class="ico" data-icon="shuffle"></span>
+              <button class="toggle"><span class="led"></span><span class="cap"></span></button>
+            </div>
+            <div class="sw" data-sw="lyrics" title="歌词 (F)">
+              <span class="ico" data-icon="lyrics"></span>
+              <button class="toggle"><span class="led"></span><span class="cap"></span></button>
+            </div>
+          </div>
+
+          <div class="dotdisplay" id="dotDisplay">
+            <div class="dd-row"><span class="dd-mask"><span class="dd-text" id="ddTitle">未播放</span></span></div>
+            <div class="dd-row dd-sub"><span class="dd-time" id="ddTime">0:00 / 0:00</span></div>
+          </div>
+
+          <div class="transport">
+            <button class="tbtn tbtn-side" id="btnPrev" title="上一首 (Q / PgUp)"><span class="ico" data-icon="prev"></span></button>
+            <button class="tbtn tbtn-main" id="btnPlay" title="播放 / 暂停 (Space)"><span class="ico" data-icon="play"></span></button>
+            <button class="tbtn tbtn-side" id="btnNext" title="下一首 (E / PgDn)"><span class="ico" data-icon="next"></span></button>
+          </div>
+
+          <button class="tbtn tbtn-like" id="btnLike" title="喜欢 (B)"><span class="ico" data-icon="heart"></span></button>
+          <button class="tbtn tbtn-small" id="btnQueue" title="播放列表 (Tab)"><span class="ico" data-icon="queue"></span></button>
+
+          <div class="groove progress" id="progress">
+            <div class="groove-ticks"></div>
+            <div class="groove-track"><div class="groove-fill" id="progFill"></div></div>
+            <div class="prog-head" id="progHead"></div>
+            <div class="seek-tip" id="seekTip" hidden></div>
+          </div>
+
+          <div class="fader" id="volume">
+            <div class="fader-scale"><span>H</span><span>75</span><span>M</span><span>25</span><span>L</span></div>
+            <div class="fader-track"><div class="fader-fill" id="volFill"></div></div>
+            <button class="fader-knob" id="volKnob"><span class="fader-line"></span></button>
+          </div>
+        </div>
+
+        <!-- 唱片左侧的扇形歌词 -->
+        <div class="lyrics-fan" id="lyricsFan" hidden></div>
+      </div>
+
+      <!-- ============ 次界面：播放列表 ============ -->
+      <section class="view view-list" id="viewList" hidden>
+        <div class="list-panel">
+          <div class="list-cover-bg" id="listCoverBg">
+            <span class="list-bg-img" id="listBgA"></span>
+            <span class="list-bg-img" id="listBgB"></span>
+          </div>
+          <!-- 专辑播放模式：播完此专辑 → 下一张 / 循环 / 停止 -->
+          <div class="album-mode" id="albumMode">
+            <button class="mode-btn is-on" data-mode="next" title="播完此专辑，播放下一专辑">U</button>
+            <button class="mode-btn" data-mode="loop" title="此专辑循环">C</button>
+            <button class="mode-btn" data-mode="stop" title="播完此专辑停止">P</button>
+            <button class="mode-btn mode-add" id="btnAddLibrary" title="添加乐库">+</button>
+          </div>
+
+          <div class="index-rail rail-album" id="railAlbum"></div>
+          <div class="index-rail rail-track" id="railTrack"></div>
+          <div class="sleeves" id="sleeves"></div>
+          <div class="sleeve-caption">
+            <div class="sc-name" id="scName">—</div>
+            <div class="sc-artist" id="scArtist">—</div>
+          </div>
+
+          <div class="list-main">
+            <div class="list-head">
+              <div class="list-head-row">
+                <span class="album-name" id="albumName">播放列表</span>
+              </div>
+              <input class="ep-input list-search" id="listSearch" placeholder="检索本专辑歌曲" />
+            </div>
+            <ol class="track-list" id="trackList"></ol>
+          </div>
+        </div>
+      </section>
+
+
+      <!-- ============ 柜子界面 ============ -->
+      <section class="view view-cabinet" id="viewCabinet" hidden>
+        <div class="cabinet-panel">
+          <div class="cab-texture"></div>
+          <div class="cab-head">
+            <span class="cab-title">柜子</span>
+            <span class="cab-sub" id="cabSub">全部专辑</span>
+          </div>
+          <div class="index-rail rail-cab" id="railCab"></div>
+          <div class="cab-shelves" id="cabShelves"></div>
+        </div>
+      </section>
+
+      <aside class="synth-panel" id="synthPanel" hidden>
+        <div class="synth-head">
+          <span class="synth-title">均衡器</span>
+          <button class="ep-btn" id="btnSynthClose">关闭</button>
+        </div>
+        <p class="synth-hint">旋钮四档：0 档为直通，其余三档对应下方三个预设。点旋钮循环切换，点指示灯直接跳档。</p>
+        <div class="synth-presets" id="synthPresets"></div>
+      </aside>
+
+      <aside class="mine-panel" id="minePanel" hidden>
+        <div class="mine-pages">
+          <section class="mine-page is-on" data-page="stats">
+            <div class="mine-title">统计</div>
+            <div class="mine-cards">
+              <div class="mine-card"><b id="stToday">0</b><span>今日播放</span></div>
+              <div class="mine-card"><b id="stWeek">0</b><span>本周播放</span></div>
+              <div class="mine-card"><b id="stMonth">0</b><span>本月播放</span></div>
+              <div class="mine-card"><b id="stYear">0</b><span>本年播放</span></div>
+            </div>
+            <div class="mine-chart-head">
+              <div class="mine-sub">播放统计</div>
+              <select class="mine-select" id="stRange">
+                <option value="week">本周</option>
+                <option value="year">本年</option>
+                <option value="years">近年</option>
+              </select>
+            </div>
+            <div class="mine-bars" id="stBars"></div>
+            <div class="mine-sub">播放次数排行</div>
+            <ol class="mine-rank" id="stRank"></ol>
+          </section>
+
+          <section class="mine-page" data-page="settings">
+            <div class="mine-title">设置</div>
+            <div class="mine-row">
+              <span>音乐库位置</span>
+              <button class="mine-btn" id="btnPickDir">添加文件夹</button>
+            </div>
+            <div class="mine-dir-list" id="mineDir"></div>
+            <div class="mine-row">
+              <span>语言 / Language</span>
+              <select class="mine-select" id="mineLang">
+                <option value="zh">简体中文</option>
+                <option value="en">English</option>
+              </select>
+            </div>
+            <div class="mine-row">
+              <span>GPU 加速</span>
+              <button class="mine-btn" id="mineGpuAccel">已开启</button>
+            </div>
+            <div class="mine-dir gpu-note">开启后动画更流畅，但内存/显存占用更高；关闭可降低占用。更改后需重启应用。集成显卡会共享系统内存，任务管理器中可能表现为更高内存。</div>
+            <div class="mine-row">
+              <span>皮肤</span>
+              <select class="mine-select" id="mineSkin">
+                <option value="dark">曜石黑</option>
+                <option value="white">烤漆白</option>
+                <option value="walnut">胡桃木</option>
+                <option value="silver">银灰</option>
+              </select>
+            </div>
+            <div class="mine-row">
+              <span>强调色</span>
+              <div class="accent-row" id="accentRow"></div>
+            </div>
+            <div class="mine-row">
+              <span>搓碟音效</span>
+              <button class="mine-btn" id="mineScratch">已开启</button>
+            </div>
+            <div class="mine-row">
+              <span>简化唱片封面</span>
+              <button class="mine-btn" id="mineSimpleCover">已关闭</button>
+            </div>
+            <div class="mine-row">
+              <span>播放淡入淡出</span>
+              <button class="mine-btn" id="mineFade">已开启</button>
+            </div>
+            <div class="mine-row">
+              <span>次界面专辑背景</span>
+              <button class="mine-btn" id="mineAlbumBg">已关闭</button>
+            </div>
+            <div class="mine-row">
+              <span>显示柜子内专辑名称</span>
+              <button class="mine-btn" id="mineCabNames">已开启</button>
+            </div>
+            <div class="mine-row">
+              <span>在线歌词</span>
+              <select class="mine-select" id="mineOnlineLyrics">
+                <option value="off">关闭</option>
+                <option value="fallback">无内置歌词时使用</option>
+                <option value="always">全部使用</option>
+              </select>
+            </div>
+            <div class="mine-row">
+              <span>歌词源</span>
+              <select class="mine-select" id="mineLyricSource">
+                <option value="auto">自动（国内源优先）</option>
+                <option value="netease">网易云音乐（vkeys）</option>
+                <option value="tencent">QQ音乐（vkeys）</option>
+                <option value="lrclib">LRCLIB</option>
+                <option value="lyricsovh">lyrics.ovh</option>
+              </select>
+            </div>
+            <div class="mine-dir">在线歌词会缓存到本机，已下载的歌词断网也能显示。</div>
+            <div class="mine-row">
+              <span>自定义歌词源</span>
+              <button class="mine-btn" id="btnAddLyricSource">添加</button>
+            </div>
+            <div class="lyric-source-form" id="lyricSourceForm" hidden>
+              <input class="lyric-src-input" id="lyricSrcName" placeholder="名称，例如 我的歌词站" />
+              <input class="lyric-src-input" id="lyricSrcUrl" placeholder="https://...?title={title}&artist={artist}" />
+              <div class="lyric-src-actions">
+                <button class="mine-btn" id="lyricSrcSave">保存</button>
+                <button class="mine-btn" id="lyricSrcCancel">取消</button>
+              </div>
+            </div>
+            <div class="lyric-source-list" id="lyricSourceList"></div>
+            <div class="mine-row">
+              <span>随机播放范围</span>
+              <select class="mine-select" id="mineShuffle">
+                <option value="album">当前专辑内</option>
+                <option value="board">当前柜板内</option>
+                <option value="all">整个音乐库</option>
+              </select>
+            </div>
+            <div class="mine-row">
+              <span>窗口置顶</span>
+              <select class="mine-select" id="mineTop">
+                <option value="0">关闭</option>
+                <option value="1">开启</option>
+              </select>
+            </div>
+
+            <div class="mine-sub">用户数据</div>
+            <div class="mine-row">
+              <span>导出用户数据</span>
+              <button class="mine-btn" id="btnExportData">导出</button>
+            </div>
+            <div class="mine-row">
+              <span>导入用户数据</span>
+              <button class="mine-btn" id="btnImportData">导入</button>
+            </div>
+            <div class="mine-row">
+              <span>清空用户数据</span>
+              <button class="mine-btn is-danger" id="btnClearData">清空</button>
+            </div>
+            <input type="file" id="importDataFile" accept=".json,application/json" hidden />
+
+            <div class="mine-sub">快捷键</div>
+            <details class="shortcut-details">
+              <summary>快捷键说明（点击展开）</summary>
+              <div class="shortcut-list">
+                <div><kbd>↑</kbd><kbd>↓</kbd><kbd>W</kbd><kbd>S</kbd><span>音量加减</span></div>
+                <div><kbd>←</kbd><kbd>→</kbd><kbd>A</kbd><kbd>D</kbd><span>进度 -5s / +5s</span></div>
+                <div><kbd>PgUp</kbd><kbd>PgDn</kbd><kbd>Q</kbd><kbd>E</kbd><span>上一首 / 下一首</span></div>
+                <div><kbd>Tab</kbd><span>播放列表开 / 关</span></div>
+                <div><kbd>Space</kbd><span>播放 / 暂停</span></div>
+                <div><kbd>B</kbd><span>喜欢 / 取消喜欢</span></div>
+                <div><kbd>·</kbd><kbd>1</kbd><kbd>2</kbd><kbd>3</kbd><span>均衡器 0 / 1 / 2 / 3 档</span></div>
+                <div><kbd>4</kbd><span>打开 / 关闭均衡器面板</span></div>
+                <div><kbd>R</kbd><span>随机播放</span></div>
+                <div><kbd>F</kbd><span>歌词</span></div>
+                <div><kbd>G</kbd><span>循环播放</span></div>
+                <div><kbd>Z</kbd><span>我的 / 非主界面搜索</span></div>
+                <div><kbd>X</kbd><span>柜子</span></div>
+                <div><kbd>C</kbd><span>回到当前播放；柜子中整理柜子</span></div>
+                <div><kbd>V</kbd><span>编辑当前专辑 / 柜子里新建；再按取消</span></div>
+                <div><kbd>Esc</kbd><span>关闭当前面板</span></div>
+                <div class="sc-sep"><span>播放列表 / 柜子</span></div>
+                <div><kbd>W</kbd><kbd>S</kbd><span>上下移动专辑选框</span></div>
+                <div><kbd>A</kbd><span>回到左侧专辑序列</span></div>
+                <div><kbd>D</kbd><span>进入中间曲目列表</span></div>
+                <div><kbd>W</kbd><kbd>S</kbd><span>曲目中上下移动</span></div>
+                <div><kbd>Space</kbd><span>播放选中的歌；柜子里进入专辑</span></div>
+                <div><kbd>C</kbd><span>柜子中整理柜子 / 退出整理</span></div>
+                <div><kbd>Shift</kbd><span>+ WASD / Space 仍调音量、进度、播放</span></div>
+                <div class="sc-sep"><span>我的 / 编辑页</span></div>
+                <div><kbd>X</kbd><kbd>C</kbd><kbd>V</kbd><span>我的界面：统计 / 设置 / 支持</span></div>
+                <div><kbd>任意键</kbd><span>退出我的 / 柜子 / 取消编辑</span></div>
+              </div>
+            </details>
+          </section>
+
+          <section class="mine-page" data-page="support">
+            <div class="mine-title">支持</div>
+            <p class="mine-text">StefMusic · 拟物风格本地音乐播放器</p>
+            <p class="mine-text">歌词、曲库与界面偏好默认保存在本机；启用在线歌词时会把当前歌曲的歌名和歌手发送给所选歌词服务。</p>
+
+            <div class="support-section-title">作者</div>
+            <div class="support-authors">
+              <div class="support-author">
+                <img class="support-avatar" src="./assets/support/deepseek-avatar.png" alt="DeepSeek" />
+                <div class="support-author-info">
+                  <b>DeepSeek</b>
+                  <span>AI 辅助开发 · deepseek-flash</span>
+                </div>
+              </div>
+              <a class="support-author" href="https://github.com/Stefaniio" data-external="https://github.com/Stefaniio">
+                <img class="support-avatar" src="./assets/support/stefaniio.jpg" alt="Stefaniio" />
+                <div class="support-author-info">
+                  <b>Stefaniio</b>
+                  <span>联合作者 · 开发者</span>
+                </div>
+                <span class="support-arrow">↗</span>
+              </a>
+            </div>
+
+            <button class="support-link support-copy" id="supportCopyLink" type="button">
+              <span>复制 GitHub 链接</span><span>⧉</span>
+            </button>
+
+            <div class="support-section-title">赞赏支持</div>
+            <div class="support-card">
+              <div class="support-card-head">
+                <b>请作者喝杯咖啡</b>
+                <span>自愿赞赏</span>
+              </div>
+              <p>如果 StefMusic 帮到了你，欢迎请作者喝杯咖啡。你的支持会让这个项目继续更新。</p>
+              <button class="support-qr-toggle" id="supportQrToggle" aria-expanded="false">
+                <span>展开赞赏码</span><span class="support-qr-caret">▾</span>
+              </button>
+              <div class="support-qr-wrap" id="supportQrWrap" hidden>
+                <img class="support-qr" id="supportQr" src="./assets/support/wechat-reward-dark.png" alt="微信赞赏码" />
+                <p class="support-note">微信扫码赞赏 · 赞赏完全自愿，不构成购买、订阅或功能解锁，也不提供发票。</p>
+              </div>
+            </div>
+
+            <p class="support-foot">StefMusic 是本地优先的开源项目。感谢每一位使用、反馈和分享的人。</p>
+            <p class="support-meta">StefMusic v0.1.0 · DeepSeek Harness · model: deepseek-flash</p>
+          </section>
+        </div>
+
+        <div class="mine-switch" id="mineSwitch">
+          <span class="mine-knob" id="mineKnob"></span>
+          <button class="is-on" data-page="stats"><span>统计</span></button>
+          <button data-page="settings"><span>设置</span></button>
+          <button data-page="support"><span>支持</span></button>
+        </div>
+      </aside>
+
+      <aside class="edit-panel" id="editPanel" hidden>
+        <div class="ep-scroll">
+          <div class="ep-head">
+            <span class="ep-title" id="epTitle">编辑专辑</span>
+          </div>
+
+          <div class="ep-top">
+            <div class="ep-cover" id="epCover"></div>
+            <div class="ep-fields">
+              <div class="ep-line">
+                <label class="ep-label">专辑名称</label>
+                <input class="ep-input" id="epName" placeholder="未命名专辑" />
+              </div>
+              <div class="ep-line">
+                <label class="ep-label">艺人</label>
+                <input class="ep-input" id="epArtist" placeholder="未知艺人" />
+              </div>
+              <label class="ep-label">唱片颜色</label>
+              <div class="ep-colors" id="epColors"></div>
+              <div class="ep-color-name" id="epColorName">夜幕黑</div>
+              <label class="ep-label">封面</label>
+              <div class="ep-fav-hint" id="epFavHint" hidden>「我的喜欢」的曲目自动跟随红心，这里可单独修改封面和唱片颜色。</div>
+              <div class="ep-covers" id="epCovers"></div>
+              <button class="ep-btn ep-local" id="btnLocalCover">从本地图片选择…</button>
+              <input type="file" id="epFile" accept="image/*" hidden />
+            </div>
+          </div>
+
+          <div class="ep-cols">
+            <section class="ep-col">
+              <div class="ep-col-head">本专辑曲目 · <span id="epCount">0</span>
+                <button class="ep-sort" id="epSortAlbum" title="按歌名排序">排序</button>
+              </div>
+              <ol class="ep-list" id="epTracks"></ol>
+              <button class="ep-btn ep-act" id="epRemove">移出选中</button>
+            </section>
+
+            <section class="ep-col">
+              <div class="ep-col-head">曲库
+                <button class="ep-sort" id="epSortLib" title="按歌名排序">排序</button>
+              </div>
+              <input class="ep-input ep-search" id="epSearch" placeholder="搜索歌名或艺人" />
+              <ul class="ep-list" id="epLib"></ul>
+              <button class="ep-btn ep-act is-primary" id="epAdd">加入选中 +</button>
+            </section>
+          </div>
+        </div>
+
+        <div class="ep-foot">
+          <button class="ep-btn" id="btnEditCancel">取消</button>
+          <button class="ep-btn is-primary" id="btnEditDone">完成</button>
+          <span class="ep-foot-hint">按任意键取消编辑 / 新建</span>
+        </div>
+      </aside>
+
+      <div class="search-scrim" id="searchScrim"></div>
+      <aside class="search-panel" id="searchPanel" hidden>
+        <div class="search-head">
+          <div class="search-title">全局搜索</div>
+          <input class="search-input" id="searchInput" placeholder="搜索所有柜子里的歌曲、歌手、专辑" autocomplete="off" />
+          <div class="search-count" id="searchCount">0 首</div>
+        </div>
+        <ol class="search-results" id="searchResults"></ol>
+        <div class="search-hint">↑ / ↓ 选择 · Enter 播放第一首 · Esc 退出</div>
+      </aside>
+
+      <div class="mine-close-zone" id="mineCloseZone"></div>
+      <div class="edit-close-zone" id="editCloseZone"></div>
+      <div class="panel-close-zone" id="panelCloseZone"></div>
+
+      <div class="back-zone" id="backZone" title="回到主界面"></div>
+
+      <!-- 常驻控件：窗口按钮 / 列表-返回 / 我的（不随主界面右移） -->
+      <header class="titlebar">
+        <div class="tb-spacer"></div>
+        <div class="tb-btns">
+          <button class="tb-btn" data-win="minimize" title="最小化" aria-label="最小化"></button>
+          <button class="tb-btn tb-tray" data-win="tray" title="最小化到托盘" aria-label="最小化到托盘"></button>
+          <button class="tb-btn tb-close" data-win="close" title="关闭" aria-label="关闭"></button>
+        </div>
+      </header>
+
+      <button class="round-btn btn-list" id="btnList" title="播放列表 (Tab)">
+        <span class="ico" data-icon="list"></span>
+      </button>
+      <button class="round-btn btn-me" id="btnMe" title="我的 (Z)">
+        <span class="ico ico-user" data-icon="user"></span>
+        <span class="ico ico-search" data-icon="search"></span>
+      </button>
+      <!-- 次界面专用的两个键：随面板一起滑入，主界面不显示 -->
+      <div class="sub-bar" id="subBar">
+        <button class="round-sm btn-quick" id="btnGoCabinet" title="柜子 (X)">
+          <span class="ico" data-icon="cabinet"></span>
+        </button>
+        <button class="round-sm btn-quick" id="btnCurrent" title="回到当前播放 (C)">
+          <span class="ico" data-icon="current"></span>
+        </button>
+        <button class="round-sm btn-quick" id="btnNewAlbum" title="编辑当前专辑 (V)">
+          <span class="ico" data-icon="pencil"></span>
+        </button>
+      </div>
+
+      <div class="toast" id="toast" hidden></div>
+    </div>
+  </div>
+
+  <div class="confirm-modal" id="confirmModal" hidden>
+    <div class="confirm-box">
+      <p id="confirmText"></p>
+      <div class="confirm-actions">
+        <button class="ep-btn" id="confirmNo">取消</button>
+        <button class="ep-btn is-primary" id="confirmYes">确定</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="confirm-modal" id="dotColorModal" hidden>
+    <div class="confirm-box">
+      <p class="dot-color-title">点阵屏字体颜色</p>
+      <label class="dot-color-row">歌名 / 歌手 <input type="color" id="dotTitleColor" /></label>
+      <label class="dot-color-row">播放时间 <input type="color" id="dotTimeColor" /></label>
+      <div class="confirm-actions">
+        <button class="ep-btn" id="dotColorReset">恢复默认</button>
+        <button class="ep-btn is-primary" id="dotColorClose">完成</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="stat-tip" id="statTip" hidden></div>
+
+  <script type="module" src="./src/main.js"></script>
+</body>
+</html>

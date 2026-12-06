@@ -1,0 +1,166 @@
+/* ============ 基础与舞台缩放 ============ */
+:root {
+  /* 皮肤令牌 —— 后续换皮只改这里 */
+  --case-1: #242428;
+  --case-2: #17171a;
+  --case-3: #0e0e10;
+  --case-edge: rgba(255, 255, 255, 0.09);
+  --case-inner: rgba(0, 0, 0, 0.62);
+
+  --metal-1: #f5f7f9;
+  --metal-2: #cfd4da;
+  --metal-3: #969ca4;
+  --metal-4: #63686e;
+  --metal-5: #2c2f33;
+
+  --ink: #e6e7e9;
+  --ink-dim: #8b8d92;
+  --accent: #e03a2f;
+
+  --vinyl-1: #101012;
+  --vinyl-2: #08080a;
+
+  --stage-w: 1200px;
+  --stage-h: 868px;
+}
+
+* { box-sizing: border-box; }
+[hidden] { display: none !important; }
+
+/* 截图 / 降级用：关闭所有过渡与动画 */
+.nofx *, .nofx *::before, .nofx *::after {
+  transition: none !important;
+  animation: none !important;
+}
+
+html, body {
+  margin: 0;
+  height: 100%;
+  background: #08080a;
+  overflow: hidden;
+  -webkit-font-smoothing: antialiased;
+}
+
+body {
+  font-family: "Segoe UI", "PingFang SC", "Microsoft YaHei", system-ui, sans-serif;
+  color: var(--ink);
+  user-select: none;
+  /* 桌面环境下的柔和环境光 */
+  background:
+    radial-gradient(120% 80% at 50% 0%, #1a1a1d 0%, #0b0b0d 55%, #050506 100%);
+}
+
+#viewport {
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+}
+
+#stage {
+  position: absolute;
+  left: 0;
+  top: 0;
+  width: var(--stage-w);
+  height: var(--stage-h);
+  flex: none;
+  transform-origin: 0 0;
+  will-change: transform;
+  z-index: 1;
+}
+
+/* ===== 沉浸全屏：封面拼贴高斯模糊底 ===== */
+#fsBackdrop,
+.fs-veil {
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.45s ease;
+  z-index: 0;
+}
+#fsBackdrop {
+  object-fit: cover;
+  transform: scale(1.045);
+  transform-origin: 50% 50%;
+}
+.fs-veil {
+  background:
+    radial-gradient(70% 55% at 50% 105%,
+      color-mix(in srgb, var(--accent) 22%, transparent), transparent 72%),
+    radial-gradient(120% 90% at 50% 8%, rgba(255, 255, 255, 0.08), transparent 58%),
+    linear-gradient(180deg, rgba(5, 6, 8, 0.16), rgba(5, 6, 8, 0.34));
+}
+body.is-fs #fsBackdrop,
+body.is-fs .fs-veil { opacity: 1; }
+body.is-fs #stage {
+  box-shadow:
+    0 40px 120px rgba(0, 0, 0, 0.72),
+    0 0 0 1px rgba(255, 255, 255, 0.09),
+    0 0 80px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+body.is-fs .titlebar {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.ico { display: block; width: 22px; height: 22px; }
+.ico svg { width: 100%; height: 100%; display: block; }
+
+/* 通用：凹陷 groove 底板 */
+.groove {
+  position: absolute;
+  border-radius: 4px;
+  background: linear-gradient(180deg, #050506 0%, #0a0a0c 50%, #131316 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.95),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.05),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+/* 通用：凸起金属按钮 */
+.round-btn {
+  position: absolute;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  color: #c9ccd1;
+  background:
+    radial-gradient(120% 120% at 30% 18%, #4a4e54 0%, #2b2e32 38%, #1a1c1f 68%, #101113 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    inset 0 -2px 4px rgba(0, 0, 0, 0.55),
+    0 2px 3px rgba(0, 0, 0, 0.55),
+    0 10px 18px rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.08s ease, box-shadow 0.12s ease, color 0.12s ease;
+  display: grid;
+  place-items: center;
+}
+.round-btn::after {
+  /* 外圈细环，模拟车削边缘 */
+  content: "";
+  position: absolute;
+  inset: 3px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.07);
+  pointer-events: none;
+}
+.round-btn:hover { color: #eceef1; }
+.round-btn:active,
+.round-btn.is-active {
+  transform: translateY(1px) scale(0.985);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.8),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.1),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+  color: #fff;
+}
+
+button { font: inherit; }
+button:focus-visible { outline: 1px solid rgba(120, 180, 255, 0.7); outline-offset: 3px; }
+
+::-webkit-scrollbar { width: 8px; }
+::-webkit-scrollbar-thumb { background: rgba(255, 255, 255, 0.14); border-radius: 4px; }
+::-webkit-scrollbar-track { background: transparent; }

@@ -1,0 +1,1462 @@
+/* ============ 鏈鸿韩 / 鍞辩洏 / 鍞辫噦 / 闈㈡澘 ============
+   鐢诲竷 1200脳868锛屽嚑浣曟寜瑙勫垝涔︽渶缁堟覆鏌撳浘閫愰」閲忓彇銆?
+*/
+
+#stage { overflow: hidden; border-radius: 14px; }
+
+.deck {
+  position: absolute;
+  inset: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  background:
+    radial-gradient(70% 50% at 20% -8%, rgba(255, 255, 255, 0.07), transparent 60%),
+    radial-gradient(50% 40% at 100% 108%, rgba(255, 255, 255, 0.028), transparent 70%),
+    linear-gradient(168deg, #232327 0%, #17181b 42%, #0f1013 76%, #0a0a0c 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.09),
+    inset 0 -1px 0 rgba(0, 0, 0, 0.85),
+    inset 0 0 140px rgba(0, 0, 0, 0.55);
+  transition: transform 0.62s cubic-bezier(0.22, 0.8, 0.25, 1);
+  will-change: transform;
+}
+
+/* 杩涘叆娆＄晫闈細鏁存満鍙崇Щ锛屽彸渚ч湶鍑哄敱鐩橈紙涓嶉伄鎸★級 */
+.list-open .deck { transform: translateX(780px); }
+.list-open .panel { opacity: 0; pointer-events: none; }
+.btn-list,
+.btn-me,
+.panel { transition: opacity 0.35s ease; }
+
+/* 纾ㄧ爞鍣偣 */
+.deck::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0.42;
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='140' height='140'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='0.95' numOctaves='3' stitchTiles='stitch'/><feColorMatrix type='saturate' values='0'/></filter><rect width='140' height='140' filter='url(%23n)' opacity='0.26'/></svg>");
+}
+
+/* ---------- 鏍囬鏍忥細鈭?鈻?鉁?鍦?y鈮?0 ---------- */
+.titlebar {
+  position: absolute;
+  left: 0; top: 0;
+  width: 100%;
+  height: 60px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding: 12px 0 0 0;
+  z-index: 60;
+  /* 鐢?JS 鐨?win_drag 鎷栧姩锛岄伩鍏嶇郴缁?drag 鍖哄煙鐨勨€滃弻鍑绘渶澶у寲鈥?*/
+  -webkit-app-region: no-drag;
+}
+.tb-spacer { flex: 1; height: 100%; }
+.tb-btns { position: absolute; right: 0; top: 14px; width: 220px; height: 26px; }
+.tb-btn[data-win="minimize"] { right: 122px; }
+.tb-btn[data-win="tray"] { right: 82px; }
+.tb-btn[data-win="close"] { right: 42px; }
+.tb-btn {
+  position: absolute; top: 0;
+  width: 26px; height: 26px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 5px;
+  cursor: pointer;
+  opacity: 0.62;
+  transition: opacity 0.15s, background 0.15s;
+}
+.tb-btn:hover { opacity: 1; background: rgba(255, 255, 255, 0.06); }
+.tb-btn::before, .tb-btn::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  background: #d6d8dc;
+  transform: translate(-50%, -50%);
+}
+.tb-btn::before { width: 17px; height: 1.6px; }
+.tb-btn::after { width: 1.6px; height: 17px; opacity: 0; }
+.tb-btn[data-win="close"]::before,
+.tb-btn[data-win="close"]::after { width: 19px; height: 1.7px; opacity: 1; }
+.tb-btn[data-win="close"]::before { transform: translate(-50%, -50%) rotate(45deg); }
+.tb-btn[data-win="close"]::after { transform: translate(-50%, -50%) rotate(-45deg); }
+.tb-btn[data-win="close"]:hover { background: rgba(224, 58, 47, 0.9); }
+.tb-btn[data-win="tray"]::before {
+  width: 0;
+  height: 0;
+  background: transparent;
+  border-left: 6px solid transparent;
+  border-right: 6px solid transparent;
+  border-top: 8px solid #d6d8dc;
+}
+.tb-btn[data-win="tray"]::after { display: none; }
+
+/* ---------- 鍦嗗舰鎸夐挳锛氳溅鍓婇摑 (78,82) / (78,775) ---------- */
+.btn-list { left: 32px; top: 36px; width: 92px; height: 92px; z-index: 60; }
+.btn-list .ico { width: 30px; height: 30px; }
+.btn-me { left: 32px; top: 742px; width: 92px; height: 92px; z-index: 60; }
+.btn-me .ico { width: 28px; height: 28px; }
+
+/* ---------- 鍞辩洏锛氫腑蹇?(414,452) r=390 ---------- */
+.platter {
+  position: absolute;
+  left: 34px; top: 58px;
+  width: 740px; height: 740px;
+  border-radius: 50%;
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.9),
+    0 12px 28px rgba(0, 0, 0, 0.55);
+}
+
+.vinyl {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+  background: radial-gradient(circle at 48% 44%,
+    #1a1b1e 0 30%, #101114 42%, #0c0c0e 62%, #09090b 84%, #0d0d10 96%, #060607 100%);
+}
+
+/* 鎷栧姩杩涘害 / 鍞辫噦鏃剁敱 JS 鏃嬭浆杩欎竴灞傦紱鎾斁鍔ㄧ敾鍦?.vinyl 涓婂彔鍔?*/
+.vinyl-rotor {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform-origin: 50% 50%;
+  will-change: transform;
+}
+
+/* 鎾斁鏃剁敤鍚堟垚鍣ㄥ姩鐢绘棆杞細鍙啓涓€娆℃牱寮忥紝涓嶅啀姣忓抚鏀?transform銆?
+   6 绉掍竴鍦堬紝鎺ヨ繎 33鈪?杞敱鐗囩殑瑙傛劅銆?*/
+@keyframes stefSpin { to { transform: rotate(360deg); } }
+#vinyl {
+  animation: stefSpin 6s linear infinite;
+  animation-play-state: paused;
+}
+#stage.is-playing #vinyl { animation-play-state: running; }
+#stage.is-scrubbing #vinyl { animation-play-state: paused; }
+/* 旋转始终保持；如系统要求减少动画，则由下方媒体查询处理。 */
+@media (prefers-reduced-motion: reduce) {
+  #vinyl { animation: none; }
+}
+
+
+/* 鍚屽績绾硅矾 */
+.grooves {
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  background:
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, 0.024) 0 1px, rgba(0, 0, 0, 0) 1px 6px),
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, 0.012) 0 1px, rgba(0, 0, 0, 0) 1px 15px),
+    repeating-radial-gradient(circle at 50% 50%,
+      rgba(255, 255, 255, 0.008) 0 1px, rgba(0, 0, 0, 0) 1px 41px),
+    radial-gradient(circle at 50% 46%,
+      rgba(0, 0, 0, 0) 0 34%,
+      rgba(0, 0, 0, 0.28) 58%,
+      rgba(255, 255, 255, 0.015) 82%,
+      rgba(0, 0, 0, 0.5) 100%);
+}
+
+/* 涓績鏍囩 r=96 */
+.label {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 192px; height: 192px;
+  margin: -96px 0 0 -96px;
+  border-radius: 50%;
+  overflow: hidden;
+  background:
+    radial-gradient(circle at 40% 30%, rgba(255, 255, 255, 0.10), rgba(255, 255, 255, 0) 55%),
+    radial-gradient(circle at 50% 50%, #2a2c31 0%, #191a1d 55%, #101113 100%);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.85),
+    0 0 0 3px rgba(176, 182, 190, 0.55),
+    0 0 0 5px rgba(0, 0, 0, 0.55),
+    0 6px 18px rgba(0, 0, 0, 0.75),
+    inset 0 0 44px rgba(0, 0, 0, 0.6);
+}
+.label img {
+  position: absolute;
+  inset: 0;
+  width: 100%; height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity 0.35s ease;
+}
+.label.has-cover img { opacity: 1; }
+.label-art {
+  position: absolute;
+  inset: 0;
+  display: none;
+  border-radius: 50%;
+  overflow: hidden;
+}
+.label.is-simple .label-art { display: block; }
+.label.is-simple img { opacity: 0; }
+.label.is-simple .label-tint { opacity: 0 !important; }
+.label-art svg { width: 100%; height: 100%; display: block; }
+.label-tint { position: absolute; inset: 0; background: var(--label-tint, transparent); mix-blend-mode: overlay; }
+.label::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.06);
+  pointer-events: none;
+}
+
+.spindle {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 20px; height: 20px;
+  margin: -10px 0 0 -10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 28%, #fdfefe 0%, #cfd4da 26%, #8d939b 56%, #54585e 88%, #33363a 100%);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.9), 0 4px 10px rgba(0, 0, 0, 0.55), inset 0 -1px 2px rgba(0, 0, 0, 0.45);
+  z-index: 4;
+}
+
+/* 闈欐€侀珮鍏夛紙涓嶉殢鍞辩墖杞級 */
+.sheen {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 3;
+  background:
+    conic-gradient(from 150deg at 50% 50%,
+      rgba(255, 255, 255, 0) 0deg,
+      rgba(255, 255, 255, 0.06) 22deg,
+      rgba(255, 255, 255, 0.012) 48deg,
+      rgba(255, 255, 255, 0) 74deg,
+      rgba(255, 255, 255, 0) 200deg,
+      rgba(255, 255, 255, 0.035) 226deg,
+      rgba(255, 255, 255, 0) 254deg,
+      rgba(255, 255, 255, 0) 360deg),
+    radial-gradient(90% 80% at 18% 8%,
+      rgba(255, 255, 255, 0.10) 0%,
+      rgba(255, 255, 255, 0.02) 30%,
+      rgba(255, 255, 255, 0) 56%),
+    radial-gradient(70% 60% at 78% 92%,
+      rgba(255, 255, 255, 0.03) 0%,
+      rgba(255, 255, 255, 0) 60%);
+  mix-blend-mode: screen;
+}
+
+/* 鐩樿竟锛氫竴鍦堝緢钖勭殑浜竟 */
+.platter-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  pointer-events: none;
+  z-index: 2;
+  background: conic-gradient(from 200deg,
+    #4d5157 0deg, #cfd4da 24deg, #8b9199 58deg, #34383d 92deg,
+    #b7bcc3 138deg, #6f747b 188deg, #d8dce1 230deg, #5f646a 278deg, #41454a 330deg, #4d5157 360deg);
+  -webkit-mask: radial-gradient(circle 370px at 50% 50%, transparent 0 361.4px, #000 363.2px);
+  mask: radial-gradient(circle 370px at 50% 50%, transparent 0 361.4px, #000 363.2px);
+  opacity: 0.9;
+}
+
+/* ---------- 鍞辫噦锛氬簳搴т笌杞存壙鐩樺悓蹇?(840,136)锛岃噦绠＄粏 28锛岄厤閲嶅湪鑷傜涔嬩笂 ---------- */
+.tonearm {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  z-index: 10;
+}
+
+/* 榛戣壊搴曞骇鍦嗙洏 鈱€190 */
+.arm-base { position: absolute; left: 840px; top: 146px; width: 0; height: 0; }
+.base-plate {
+  position: absolute;
+  left: -95px; top: -95px;
+  width: 190px; height: 190px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.5) 0 58%, rgba(0, 0, 0, 0.15) 72%, rgba(0, 0, 0, 0) 76%),
+    conic-gradient(from 205deg,
+      rgba(255, 255, 255, 0.10) 0deg, rgba(255, 255, 255, 0.01) 46deg,
+      rgba(255, 255, 255, 0.07) 96deg, rgba(0, 0, 0, 0.10) 150deg,
+      rgba(255, 255, 255, 0.05) 214deg, rgba(255, 255, 255, 0.01) 290deg,
+      rgba(255, 255, 255, 0.10) 360deg),
+    radial-gradient(circle at 46% 34%, #3b3f45 0%, #232529 44%, #141518 76%, #1d1f23 100%);
+  box-shadow:
+    inset 0 0 0 1px rgba(255, 255, 255, 0.09),
+    inset 0 2px 3px rgba(255, 255, 255, 0.14),
+    inset 0 -4px 10px rgba(0, 0, 0, 0.8),
+    0 4px 10px rgba(0, 0, 0, 0.6),
+    0 16px 34px rgba(0, 0, 0, 0.45);
+}
+.base-plate::after {
+  content: "";
+  position: absolute;
+  inset: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  background: radial-gradient(circle at 50% 50%, rgba(0, 0, 0, 0.55), rgba(0, 0, 0, 0.12));
+}
+
+/* 杞存壙鐩?鈱€100锛屼笌搴曞骇鍚屽績锛岃鐩栧湪鑷傜涔嬩笂 */
+.arm-bearing { position: absolute; left: 840px; top: 146px; width: 0; height: 0; z-index: 6; }
+.arm-bearing::before {
+  content: "";
+  position: absolute;
+  left: -51px; top: -51px;
+  width: 102px; height: 102px;
+  border-radius: 50%;
+  background:
+    /* 宸︿笂鏌斿厜楂樺厜 */
+    radial-gradient(circle at 34% 20%,
+      rgba(255, 255, 255, 0.55) 0%,
+      rgba(255, 255, 255, 0.14) 28%,
+      rgba(255, 255, 255, 0) 60%),
+    /* 鍙充笅鏆楅儴 */
+    radial-gradient(circle at 72% 84%,
+      rgba(0, 0, 0, 0.26) 0%,
+      rgba(0, 0, 0, 0.08) 42%,
+      rgba(0, 0, 0, 0) 62%),
+    /* 杞村績鏁ｅ皠锛氭瀬缁嗙殑鏀惧皠绾癸紝鍛ㄦ湡鎷夊ぇ浠ラ伩寮€鎽╁皵绾?*/
+    repeating-conic-gradient(from 0deg,
+      rgba(255, 255, 255, 0.055) 0deg 1.1deg,
+      rgba(0, 0, 0, 0.035) 1.1deg 2.5deg),
+    /* 搴曡壊锛氳溅鍓婇噾灞炵殑鐜舰鏄庢殫 */
+    conic-gradient(from 205deg,
+      #c8ced5 0deg, #eef1f4 40deg, #a8aeb6 95deg, #8f959d 140deg,
+      #cdd2d8 195deg, #f2f5f8 235deg, #b2b8c0 285deg, #9aa0a8 325deg,
+      #c8ced5 360deg);
+  box-shadow:
+    0 0 0 1px rgba(0, 0, 0, 0.55),
+    0 2px 6px rgba(0, 0, 0, 0.75),
+    0 10px 22px rgba(0, 0, 0, 0.5),
+    inset 0 1px 1px rgba(255, 255, 255, 0.6),
+    inset 0 -2px 6px rgba(0, 0, 0, 0.22);
+}
+.arm-bearing::after {
+  content: "";
+  position: absolute;
+  left: -11px; top: -11px;
+  width: 22px; height: 22px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 36% 28%, #ffffff 0%, #eef2f5 22%, #cfd4da 48%, #9ba1a9 74%, #5c6167 100%);
+  box-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.7),
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -1px 2px rgba(0, 0, 0, 0.35);
+}
+
+.arm-rotor {
+  position: absolute;
+  left: 840px; top: 146px;
+  width: 0; height: 0;
+  transform: rotate(var(--arm, 0deg));
+  transition: transform 0.1s linear;
+  z-index: 5;
+}
+
+/* 涓昏噦锛氱洿寰?28 */
+/* 鑷傜锛圫VG 鍗曠瑪鎻忚竟锛屾嫄寮杩炵画锛?*/
+.arm-tube {
+  position: absolute;
+  left: -100px; top: -100px;
+  width: 200px; height: 700px;
+  overflow: visible;
+}
+/* 寮姌 26掳锛屼綅缃?y=410锛堟灑杞翠笅锛?*/
+.elbow {
+  position: absolute;
+  left: 0; top: 410px;
+  width: 0; height: 0;
+  transform: rotate(26deg);
+  transform-origin: 0 0;
+}
+/* 閰嶉噸鍧楋細鍧愬湪鑷傜涔嬩笂锛屼笌鑷傝酱鍚屽績 */
+.counterweight {
+  position: absolute;
+  left: -25px; top: -110px;
+  width: 50px; height: 32px;
+  border-radius: 2px;
+  z-index: 3;
+  background:
+    linear-gradient(180deg, #f4f7fa 0%, rgba(255, 255, 255, 0) 14%),
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, 0.07) 0 1px, rgba(0, 0, 0, 0.05) 1px 3px),
+    linear-gradient(90deg,
+      #5c6167 0%, #a9afb7 12%, #eceff3 32%, #c6ccd2 50%, #8f959d 72%, #4a4e54 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.8),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.4),
+    0 3px 10px rgba(0, 0, 0, 0.75);
+}
+.counterweight::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 6px;
+  height: 2px;
+  background: rgba(0, 0, 0, 0.25);
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.45);
+}
+
+/* 鍞卞ご锛氫笌鑷傝韩鍚岃搴?*/
+.headshell {
+  position: absolute;
+  left: -27px; top: 60px;
+  width: 54px; height: 88px;
+  border-radius: 5px 5px 8px 8px;
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, 0.05) 0 1px, rgba(0, 0, 0, 0.04) 1px 3px),
+    linear-gradient(100deg,
+      #3c4046 0%, #8b9199 14%, #dce0e5 30%, #9aa0a8 48%,
+      #6a6f76 66%, #b8bec5 82%, #4a4e54 100%);
+  box-shadow:
+    0 5px 12px rgba(0, 0, 0, 0.72),
+    inset 0 1px 0 rgba(255, 255, 255, 0.5),
+    inset 0 -3px 8px rgba(0, 0, 0, 0.45);
+}
+.headshell::before {
+  content: "";
+  position: absolute;
+  left: 9px; top: 10px;
+  width: 36px; height: 42px;
+  border-radius: 3px;
+  background: linear-gradient(180deg, #2a2d31, #141619 55%, #0b0c0e);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 1px 2px rgba(0, 0, 0, 0.6);
+}
+.cartridge {
+  position: absolute;
+  left: 14px; top: 17px;
+  width: 26px; height: 28px;
+  border-radius: 2px;
+  border: 1px solid rgba(190, 196, 204, 0.6);
+  box-shadow: inset 0 0 6px rgba(0, 0, 0, 0.7);
+  z-index: 2;
+}
+.cartridge::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 10px; height: 14px;
+  margin: -7px 0 0 -5px;
+  background: linear-gradient(180deg, #8d939b, #4a4e54);
+  border-radius: 1px;
+}
+.stylus {
+  position: absolute;
+  left: 50%; bottom: 8px;
+  width: 3px; height: 17px;
+  margin-left: -1.5px;
+  background: linear-gradient(180deg, #eef1f4, #6c7178);
+  border-radius: 1px;
+  z-index: 3;
+}
+
+/* ---------- 鍙抽潰鏉?---------- */
+.panel { position: absolute; inset: 0; pointer-events: none; }
+.panel > * { pointer-events: auto; }
+
+/* 涓や釜灏忓渾閿?(1150,100) / (1150,165) */
+.mini-btn {
+  position: absolute;
+  width: 54px; height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  color: #c8ccd1;
+  cursor: pointer;
+  background:
+    radial-gradient(circle at 38% 26%, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0) 46%),
+    linear-gradient(180deg, #d3d8de 0%, #a9afb7 22%, #7c828a 52%, #b2b8bf 74%, #61666d 100%);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.9),
+    inset 0 -3px 6px rgba(0, 0, 0, 0.45),
+    0 2px 4px rgba(0, 0, 0, 0.6),
+    0 6px 14px rgba(0, 0, 0, 0.45);
+}
+.mini-btn::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border-radius: 50%;
+  border: 1px solid rgba(0, 0, 0, 0.35);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.5);
+}
+.mini-btn .ico { width: 18px; height: 18px; color: #2b2e32; }
+.mini-btn:active { transform: translateY(1px); }
+#btnFullscreen { left: 1115px; top: 85px; }
+#btnSynthBtn { left: 1115px; top: 150px; }
+
+/* 鍚堟垚鍣ㄦ棆閽?(1018,110) r=62 */
+.knob-block {
+  position: absolute;
+  left: 1030px; top: 147px;
+  width: 0; height: 0;
+  cursor: grab;
+}
+.knob-block:active { cursor: grabbing; }
+
+.knob-ticks {
+  position: absolute;
+  left: -88px; top: -88px;
+  width: 168px; height: 168px;
+  border-radius: 50%;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 255, 255, 0.42) 0deg 0.9deg,
+    rgba(0, 0, 0, 0) 0.9deg 5deg);
+  -webkit-mask: radial-gradient(circle, transparent 0 62px, #000 63px 70px, transparent 71px);
+  mask: radial-gradient(circle, transparent 0 62px, #000 63px 70px, transparent 71px);
+  opacity: 0.55;
+  pointer-events: none;
+}
+
+.knob {
+  position: absolute;
+  left: -70px; top: -70px;
+  width: 140px; height: 140px;
+  border-radius: 50%;
+  transform: rotate(var(--rot, -40deg));
+  background:
+    conic-gradient(from 0deg,
+      #8c9198 0deg, #eef1f4 26deg, #b3b9c0 62deg, #6d7278 92deg,
+      #d5dae0 128deg, #9aa0a8 168deg, #e9edf0 208deg, #7d838a 246deg,
+      #cdd2d8 288deg, #868c94 322deg, #8c9198 360deg);
+  box-shadow:
+    0 3px 7px rgba(0, 0, 0, 0.75),
+    0 14px 28px rgba(0, 0, 0, 0.55),
+    inset 0 1px 1px rgba(255, 255, 255, 0.8),
+    inset 0 -4px 9px rgba(0, 0, 0, 0.4);
+}
+.knob::before {
+  content: "";
+  position: absolute;
+  inset: 16px;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle at 42% 32%,
+      #eef2f5 0%, #d2d7dd 14%, #a9b0b8 38%, #c8ced5 58%, #8e949c 80%, #666c73 100%);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.45), inset 0 -1px 0 rgba(255, 255, 255, 0.35);
+}
+.knob-mark {
+  position: absolute;
+  left: 50%; top: 6px;
+  width: 3px; height: 30px;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff4a3d, #8e1c15);
+  box-shadow: 0 0 10px rgba(224, 58, 47, 0.7), 0 1px 1px rgba(0, 0, 0, 0.6);
+  z-index: 2;
+}
+
+/* 涓€х鍚?*/
+.signature {
+  position: absolute;
+  left: 1020px; top: 282px;
+  transform: translateX(-50%);
+  font-family: "Segoe Script", "Brush Script MT", "Segoe Print", cursive;
+  font-size: 46px;
+  line-height: 1.1;
+  color: #f6f7f9;
+  text-shadow:
+    0 1px 0 rgba(255, 255, 255, 0.35),
+    0 -1px 1px rgba(0, 0, 0, 0.85),
+    0 3px 8px rgba(0, 0, 0, 0.6);
+  white-space: nowrap;
+  cursor: text;
+  opacity: 0.94;
+}
+
+/* ---------- 涓変釜寮€鍏筹細鍥炬爣 + 鎸囩ず鐏?+ 閲戝睘婊戝潡锛屽彸缂?1075 ---------- */
+.switches {
+  position: absolute;
+  right: 120px; top: 398px;
+  width: 150px;
+}
+.sw {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 9px;
+  height: 42px;
+  margin-bottom: 20px;
+  color: #6d7178;
+  transition: color 0.2s;
+}
+.sw:nth-child(2) { margin-bottom: 20px; }
+.sw:last-child { margin-bottom: 0; }
+.sw .ico { width: 22px; height: 22px; }
+.sw.on { color: #c9cdd2; }
+
+/* 鎸囩ず鐏棌鍦ㄦ粦鍧椾笅闈紝鎷ㄥ紑鍚庢墠闇插嚭鏉?*/
+.led {
+  position: absolute;
+  left: 15px; top: 50%;
+  width: 10px; height: 10px;
+  margin-top: -5px;
+  border-radius: 50%;
+  z-index: 1;
+  background: radial-gradient(circle at 36% 30%, #3a3e44 0%, #1a1c1f 60%, #0d0e10 100%);
+  box-shadow: inset 0 1px 3px rgba(0, 0, 0, 0.9);
+  transition: background 0.2s, box-shadow 0.2s;
+}
+.sw.on .led {
+  background: radial-gradient(circle at 36% 30%, #ffe0da 0%, #ff5a49 42%, #b3251c 100%);
+  box-shadow:
+    0 0 14px rgba(235, 60, 45, 1),
+    0 0 4px rgba(255, 140, 120, 0.95),
+    inset 0 1px 1px rgba(255, 255, 255, 0.75);
+}
+
+/* 婊戝潡锛氭殫妲?+ 鏈哄姞宸ラ摑鍧?*/
+.toggle {
+  position: relative;
+  width: 94px; height: 42px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  cursor: pointer;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07) 0%, rgba(255, 255, 255, 0) 14%, rgba(0, 0, 0, 0.35) 60%, rgba(255, 255, 255, 0.04) 100%),
+    linear-gradient(180deg, #0a0a0c 0%, #101114 52%, #191a1e 100%);
+  box-shadow:
+    inset 0 2px 5px rgba(0, 0, 0, 0.95),
+    inset 1px 0 0 rgba(255, 255, 255, 0.07),
+    inset -1px 0 0 rgba(255, 255, 255, 0.07),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.10),
+    0 1px 0 rgba(255, 255, 255, 0.07);
+  overflow: hidden;
+}
+.toggle .cap {
+  position: absolute;
+  left: 4px; top: 4px;
+  width: 56px; height: 34px;
+  border-radius: 2px;
+  background:
+    linear-gradient(180deg, #fdfefe 0%, #dfe3e8 14%, #b7bdc4 40%, #8e949c 58%, #c6ccd2 76%, #71767d 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 1px 0 0 rgba(255, 255, 255, 0.5),
+    inset -1px 0 0 rgba(0, 0, 0, 0.3),
+    inset 0 -3px 4px rgba(0, 0, 0, 0.35),
+    0 2px 5px rgba(0, 0, 0, 0.8);
+  transition: transform 0.2s cubic-bezier(0.3, 1.3, 0.5, 1), filter 0.2s;
+  z-index: 2;
+}
+.toggle .cap::after {
+  content: "";
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 12px; height: 8px;
+  margin: -4px 0 0 -6px;
+  background: repeating-linear-gradient(90deg,
+    rgba(0, 0, 0, 0.3) 0 1px, transparent 1px 3px);
+  border-radius: 1px;
+}
+.sw.on .toggle .cap { transform: translateX(34px); }
+.sw:not(.on) .toggle .cap { filter: brightness(0.8) saturate(0.85); }
+
+/* 浼犺緭閿細鍙崇紭 1085锛寉 648 */
+.transport {
+  position: absolute;
+  right: 115px; top: 648px;
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.tbtn {
+  padding: 0;
+  border: 0;
+  cursor: pointer;
+  display: grid;
+  place-items: center;
+  color: #cfd2d7;
+  border-radius: 7px;
+  background: linear-gradient(180deg, #35383d 0%, #1e2023 42%, #131416 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.20),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.6),
+    0 2px 3px rgba(0, 0, 0, 0.55),
+    0 8px 16px rgba(0, 0, 0, 0.35);
+  transition: transform 0.07s ease, box-shadow 0.1s ease;
+}
+.tbtn:active {
+  transform: translateY(1.5px);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.85),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.08);
+}
+.tbtn .ico { width: 22px; height: 22px; }
+.tbtn-side { width: 55px; height: 66px; }
+.tbtn-main { width: 100px; height: 86px; }
+.tbtn-main .ico { width: 30px; height: 30px; }
+
+.tbtn-like { position: absolute; left: 755px; top: 745px; width: 80px; height: 50px; }
+.tbtn-like .ico { width: 24px; height: 24px; transition: color 0.18s ease, filter 0.18s ease; }
+.tbtn-like.is-on { color: #ff4f6e; }
+.tbtn-like.is-on .ico {
+  color: #ff4f6e;
+  filter: drop-shadow(0 0 8px rgba(255, 75, 110, 0.95));
+}
+.tbtn-like.is-on::after {
+  /* 鎸変笅鍚庡湪鎸夐挳鍐呴儴閫忓嚭涓€鍦堟殩鑹插厜 */
+  content: "";
+  position: absolute;
+  inset: 2px;
+  border-radius: 6px;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 60, 80, 0.22), rgba(255, 60, 80, 0) 70%);
+  pointer-events: none;
+}
+.tbtn-small { position: absolute; left: 848px; top: 748px; width: 52px; height: 44px; }
+.tbtn-small .ico { width: 18px; height: 18px; }
+
+/* 杩涘害鏉★細850..1080 */
+.progress {
+  left: 850px; top: 745px;
+  width: 230px; height: 50px;
+  display: flex;
+  align-items: center;
+  padding: 0 10px;
+}
+.groove-ticks {
+  position: absolute;
+  inset: 8px 10px;
+  background: repeating-linear-gradient(90deg,
+    rgba(255, 255, 255, 0.32) 0 1px, transparent 1px 7px);
+  -webkit-mask: linear-gradient(180deg, transparent 0 40%, #000 40% 60%, transparent 60% 100%);
+  mask: linear-gradient(180deg, transparent 0 40%, #000 40% 60%, transparent 60% 100%);
+  opacity: 0.7;
+  pointer-events: none;
+}
+.groove-track {
+  position: relative;
+  width: 100%; height: 5px;
+  border-radius: 3px;
+  background: rgba(0, 0, 0, 0.55);
+  box-shadow: inset 0 1px 2px rgba(0, 0, 0, 0.95);
+  overflow: hidden;
+}
+.groove-fill {
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: calc(var(--pr, 0) * 100%);
+  background: linear-gradient(90deg, #6d1812, var(--accent));
+  box-shadow: 0 0 7px rgba(224, 58, 47, 0.6);
+}
+.prog-head {
+  position: absolute;
+  left: 10px; top: 50%;
+  width: 4px; height: 30px;
+  margin-top: -15px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff5b4d, #a5231a);
+  box-shadow: 0 0 11px rgba(224, 58, 47, 0.9);
+  pointer-events: none;
+  transform: translateX(calc(var(--pr, 0) * 210px - 2px));
+}
+
+/* 闊抽噺鎺ㄥ瓙锛氳建閬?x 1118..1142锛寉 385..805 */
+.fader {
+  position: absolute;
+  left: 1108px; top: 380px;
+  width: 62px; height: 430px;
+}
+.fader-scale {
+  position: absolute;
+  left: 44px; top: -6px;
+  height: 421px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  font-size: 11px;
+  letter-spacing: 0.06em;
+  color: #8b9099;
+}
+.fader-track {
+  position: absolute;
+  left: 10px; top: 5px;
+  width: 24px; height: 421px;
+  border-radius: 12px;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.09) 0%, rgba(255, 255, 255, 0) 12%, rgba(0, 0, 0, 0.45) 55%, rgba(255, 255, 255, 0.05) 100%),
+    linear-gradient(180deg, #08080a, #0e0f12);
+  box-shadow:
+    inset 0 3px 6px rgba(0, 0, 0, 0.95),
+    inset 1px 0 0 rgba(255, 255, 255, 0.08),
+    inset -1px 0 0 rgba(255, 255, 255, 0.08),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+    0 1px 0 rgba(255, 255, 255, 0.08);
+  overflow: hidden;
+}
+.fader-fill {
+  position: absolute;
+  left: 10px; bottom: 0;
+  width: 4px;
+  height: calc(var(--pr, 0.7) * 100%);
+  border-radius: 2px;
+  background: linear-gradient(180deg, #8f2219, var(--accent));
+  box-shadow: 0 0 8px rgba(224, 58, 47, 0.8);
+}
+.fader-knob {
+  position: absolute;
+  left: 0; top: 0;
+  width: 44px; height: 54px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  cursor: ns-resize;
+  background:
+    linear-gradient(180deg, #fbfcfd 0%, #dfe3e8 12%, #b3b9c0 42%, #8b919a 58%, #c2c8ce 74%, #767b82 100%);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.95),
+    inset 1px 0 0 rgba(255, 255, 255, 0.4),
+    inset -1px 0 0 rgba(0, 0, 0, 0.3),
+    inset 0 -3px 5px rgba(0, 0, 0, 0.35),
+    0 4px 10px rgba(0, 0, 0, 0.8);
+  transform: translateY(calc(421px * (1 - var(--pr, 0.7)) - 5px));
+}
+.fader-line {
+  position: absolute;
+  left: 6px; right: 6px; top: 50%;
+  height: 2px;
+  margin-top: -1px;
+  background: #2a2d31;
+  box-shadow: 0 1px 0 rgba(255, 255, 255, 0.55);
+}
+
+/* 鍚堟垚鍣ㄦ棆閽笅鏂圭殑鍥涢鎸囩ず鐏?*/
+.knob-dots {
+  position: absolute;
+  left: 955px; top: 204px;
+  width: 0; height: 0;
+  pointer-events: none;
+}
+.knob-dots i {
+  position: absolute;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: radial-gradient(circle at 36% 30%, #e3e7eb 0%, #8d939b 40%, #34383d 100%);
+  box-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.75),
+    inset 0 1px 1px rgba(255, 255, 255, 0.55);
+}
+.knob-dots i:nth-child(1) { left: 0; top: 0; }
+.knob-dots i:nth-child(2) { left: 39px; top: 23px; }
+.knob-dots i:nth-child(3) { left: 92px; top: 23px; }
+.knob-dots i:nth-child(4) { left: 139px; top: 0; }
+
+/* ---------- 鎵囧舰姝岃瘝锛氳惤鍦ㄥ敱鐗囦笌涓績鏍囩涔嬮棿鐨勬墖鐜噷 ---------- */
+.lyrics-fan {
+  position: absolute;
+  left: 404px; top: 428px;          /* 鍞辩墖涓績 (34+370, 58+370) */
+  width: 0; height: 0;
+  pointer-events: none;
+  z-index: 5;
+  opacity: 0;
+  transition: opacity 0.4s ease;
+}
+.lyrics-fan.on { opacity: 1; }
+.lyrics-fan.no-anim .lyric-spoke,
+.lyrics-fan.no-anim .lyric-line { transition: none !important; }
+
+/* 姣忚涓€涓?杈愭潯"锛岀粫鍞辩墖涓績鏃嬭浆 */
+.lyric-spoke {
+  position: absolute;
+  left: 0; top: 0;
+  width: 0; height: 0;
+  transform-origin: 0 0;
+  transition: transform 0.55s cubic-bezier(0.25, 0.9, 0.3, 1);
+}
+
+/* 鏂囧瓧鍧楃殑鍙崇鍥哄畾鍦ㄥ崐寰?125锛堜腑蹇冩爣绛惧缂樹箣澶栵級锛屽悜澶栧欢浼?*/
+.lyric-line {
+  position: absolute;
+  right: 125px; top: 0;
+  width: 238px;
+  transform: translateY(-50%);
+  text-align: right;
+  white-space: normal;
+  word-break: break-word;
+  font-size: 22px;
+  line-height: 1.32;
+  color: #d6dade;
+  text-shadow:
+    0 1px 3px rgba(0, 0, 0, 0.95),
+    0 0 12px rgba(0, 0, 0, 0.75);
+  transition: opacity 0.45s ease, color 0.3s ease, font-size 0.3s ease;
+}
+.lyric-line.is-active {
+  color: #ffffff;
+  font-weight: 600;
+  text-shadow:
+    0 1px 4px rgba(0, 0, 0, 1),
+    0 0 16px rgba(255, 255, 255, 0.3);
+}
+.lyrics-empty {
+  position: absolute;
+  left: -110px; top: -12px;
+  width: 220px;
+  text-align: center;
+  font-size: 13px;
+  letter-spacing: 0.1em;
+  color: #6d7178;
+}
+/* 鍞辫噦鍙嫋鍔細瀹瑰櫒鏁翠綋涓嶅悆浜嬩欢锛屼絾鑷傝韩/鍞卞ご/閰嶉噸/杞存壙鐩樿鑳芥帴浣忔寚閽?*/
+.arm-tube,
+.headshell,
+.counterweight,
+.base-plate,
+.arm-bearing::before {
+  pointer-events: auto;
+  cursor: grab;
+}
+.arm-rotor.dragging,
+.arm-rotor.dragging .arm-tube { transition: none; }
+/* 娆＄晫闈㈡墦寮€鏃讹紝鍙充晶鍞辩墖鍖哄彲鐐瑰嚮杩斿洖 */
+.back-zone {
+  position: absolute;
+  left: 780px; top: 0; right: 0; bottom: 0;
+  z-index: 39;
+  display: none;
+  cursor: pointer;
+}
+.list-open .back-zone { display: block; }
+
+
+/* ---------- 鐐归樀鏄剧ず灞?---------- */
+.dotdisplay {
+  position: absolute;
+  left: 890px; top: 584px;
+  width: 195px; height: 44px;
+  padding: 3px 10px 4px;
+  border-radius: 7px;
+  z-index: 12;
+  background:
+    repeating-linear-gradient(0deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    repeating-linear-gradient(90deg, rgba(255, 255, 255, 0.05) 0 1px, transparent 1px 3px),
+    linear-gradient(180deg, #2a2d33 0%, #23262b 55%, #1b1e22 100%);
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.9),
+    inset 0 -1px 0 rgba(255, 255, 255, 0.06),
+    0 1px 0 rgba(255, 255, 255, 0.05);
+  overflow: hidden;
+}
+/* 鐐归樀缃戞牸 */
+.dotdisplay::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  background-image: radial-gradient(circle, rgba(0, 0, 0, 0.55) 0 0.9px, transparent 1.3px);
+  background-size: 3px 3px;
+  opacity: 0.6;
+}
+.dd-row { height: 18px; line-height: 18px; overflow: hidden; position: relative; }
+.dd-sub { display: flex; align-items: center; justify-content: center; gap: 4px; }
+.dd-mask { display: block; overflow: hidden; white-space: nowrap; text-align: center; flex: 1; min-width: 0; }
+.dd-time {
+  flex: 0 0 auto;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 9px;
+  letter-spacing: 0.01em;
+  color: #d9c2a8;
+  white-space: nowrap;
+  opacity: 0.9;
+}
+.dd-text {
+  display: inline-block;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  color: #ffb37a;
+  text-shadow: 0 0 6px rgba(255, 122, 60, 0.75), 0 0 14px rgba(255, 100, 40, 0.35);
+  will-change: transform;
+}
+.dd-sub .dd-text {
+  font-size: 10px;
+  color: #d9c2a8;
+  text-shadow: 0 0 5px rgba(255, 170, 110, 0.6);
+}
+.dd-text.is-scrolling {
+  animation: ddmarquee var(--dd-dur, 9s) linear infinite;
+}
+.dd-text.is-scrolling::after {
+  content: attr(data-dd-text);
+  padding-left: 30px;
+}
+.dd-mask.has-scroll { text-align: left; }
+@keyframes ddmarquee {
+  0%, 8% { transform: translateX(0); }
+  100% { transform: translateX(var(--dd-shift, 0px)); }
+}
+
+
+/* ---------- 鍚堟垚鍣ㄦ棆閽細鍥涙。 ---------- */
+.knob {
+  transform: rotate(var(--knob-rot, -48deg));
+  transition: transform 0.5s cubic-bezier(0.22, 0.8, 0.25, 1);
+}
+.knob-block { cursor: pointer; }
+
+/* 鎸囩ず鐏細0 妗ｇ孩锛屽叾浣欑豢 */
+.knob-dots i.is-on {
+  background: radial-gradient(circle at 36% 30%, #ffd8d4 0%, #ff5a49 45%, #8f1d14 100%);
+  box-shadow: 0 0 10px rgba(255, 80, 60, 0.9), 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+.knob-dots i.is-on.is-green {
+  background: radial-gradient(circle at 36% 30%, #dbffe0 0%, #45e06a 45%, #0f7a2c 100%);
+  box-shadow: 0 0 10px rgba(70, 230, 110, 0.9), 0 1px 2px rgba(0, 0, 0, 0.7);
+}
+
+/* 鍚堟垚鍣ㄩ潰鏉匡紙鍙充晶婊戝叆锛?*/
+.synth-panel {
+  position: absolute;
+  right: 0; top: 0; bottom: 0;
+  width: 420px;
+  z-index: 49;
+  display: flex;
+  flex-direction: column;
+  padding: 74px 24px 24px;
+  background: linear-gradient(180deg, #26272c 0%, #1c1d21 60%, #16171a 100%);
+  border-left: 1px solid rgba(255, 255, 255, 0.08);
+  box-shadow: -24px 0 60px rgba(0, 0, 0, 0.55);
+  transform: translateX(100%);
+  transition: transform 0.45s cubic-bezier(0.22, 0.8, 0.25, 1);
+  pointer-events: auto;
+}
+.synth-open .synth-panel { transform: translateX(0); }
+.synth-head { display: flex; align-items: center; justify-content: space-between; }
+.synth-title { font-size: 19px; letter-spacing: 0.14em; color: #eef1f4; }
+.synth-hint { margin: 10px 0 16px; font-size: 12px; line-height: 1.8; color: #7d828a; }
+.synth-presets { display: flex; flex-direction: column; gap: 10px; }
+.synth-pre {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.09);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02));
+  color: #c6cbd1;
+  font-size: 14px;
+  cursor: pointer;
+  transition: box-shadow 0.18s, transform 0.18s, border-color 0.18s;
+}
+.synth-pre:hover { transform: translateY(-2px); box-shadow: 0 12px 24px rgba(0, 0, 0, 0.45); }
+.synth-pre.is-on {
+  border-color: rgba(255, 90, 105, 0.6);
+  box-shadow: 0 0 18px rgba(255, 70, 90, 0.25);
+  color: #fff;
+}
+.synth-pre b { font-weight: 600; }
+.synth-pre span { font-size: 11.5px; color: #797f86; }
+
+
+/* ===== 鍚堟垚鍣ㄦ棆閽細閲戝睘鎷変笣 + 涓績鏀惧皠 ===== */
+.knob {
+  transform: none !important;   /* 鏃嬭浆浜ょ粰鍐呴儴鐨勬寚閽堝眰 */
+  background: none !important;
+  box-shadow: none !important;
+  position: relative;
+}
+.knob-mark {
+  position: absolute;
+  left: 50%;
+  top: 18%;
+  width: 3px;
+  height: 34%;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff9a7a 0%, #ff3b1f 55%, #b81a08 100%);
+  box-shadow: 0 0 8px rgba(255, 90, 50, 0.85);
+  transform-origin: 50% 94%;
+  transform: rotate(var(--knob-rot, 132deg));
+  transition: transform 0.5s cubic-bezier(0.22, 0.8, 0.25, 1);
+  pointer-events: none;
+}
+/* 涓績鍦嗭細鐐瑰嚮椤烘椂閽堝垏涓€妗?*/
+.knob-center {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 82%; height: 82%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 5;
+}
+/* 鍥涗釜鎵囧尯锛氱洿鎺ヨ烦妗?*/
+.knob-sec {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 160%; height: 92%;
+  margin-left: -80%;
+  margin-top: 4%;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  transition: background 0.15s;
+}
+.knob-sec:hover { background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.14), transparent 62%); }
+.knob-sec.s3 { clip-path: polygon(50% 0%, 0% 100%, 26% 100%); }
+.knob-sec.s2 { clip-path: polygon(50% 0%, 26% 100%, 50% 100%); }
+.knob-sec.s1 { clip-path: polygon(50% 0%, 50% 100%, 74% 100%); }
+.knob-sec.s0 { clip-path: polygon(50% 0%, 74% 100%, 100% 100%); }
+.knob-sec.is-on { opacity: 1; background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.06), transparent 60%); }
+
+/* ===== 鍚堟垚鍣ㄦ棆閽?v3锛氬渾鏌遍噾灞炰綋锛屾暣浣撴棆杞?===== */
+.knob {
+  transform: none !important;
+  background: none !important;
+  box-shadow: none !important;
+  position: relative;
+}
+.knob-rotor {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  transform: rotate(var(--knob-rot, 132deg));
+  transition: transform 0.55s cubic-bezier(0.22, 0.8, 0.25, 1);
+  /* 鍦嗘煴渚у锛氫笂浜笅鏆楃殑鏌遍潰 */
+  background:
+    linear-gradient(180deg,
+      #eef1f4 0%, #d3d8dd 14%, #b1b7be 42%,
+      #8d939a 68%, #666c73 88%, #474c52 100%);
+  box-shadow:
+    inset 0 7px 12px rgba(255, 255, 255, 0.7),
+    inset 0 -12px 18px rgba(0, 0, 0, 0.6),
+    0 10px 20px rgba(0, 0, 0, 0.65),
+    0 2px 0 rgba(255, 255, 255, 0.1);
+}
+/* 椤堕潰锛氱粏瀵嗙洿绾规媺涓?+ 鐞冮潰鏄庢殫 */
+.knob-face {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  background:
+    repeating-linear-gradient(90deg,
+      rgba(255, 255, 255, 0.13) 0 1px,
+      rgba(0, 0, 0, 0.055) 1px 2px),
+    radial-gradient(circle at 38% 30%, #fafbfc 0%, #dde1e5 34%, #b6bcc3 68%, #8c929a 100%);
+  box-shadow:
+    inset 0 3px 5px rgba(255, 255, 255, 0.75),
+    inset 0 -7px 14px rgba(0, 0, 0, 0.38),
+    0 1px 2px rgba(0, 0, 0, 0.5);
+}
+/* 鍥哄畾鍏夋簮锛堜笉闅忔棆閽浆锛?*/
+.knob-shade {
+  position: absolute;
+  inset: 9%;
+  border-radius: 50%;
+  pointer-events: none;
+  background:
+    radial-gradient(circle at 33% 25%, rgba(255, 255, 255, 0.6) 0%, rgba(255, 255, 255, 0) 46%),
+    radial-gradient(circle at 70% 84%, rgba(0, 0, 0, 0.22) 0%, rgba(0, 0, 0, 0) 40%);
+  mix-blend-mode: screen;
+}
+/* 绾㈢嚎锛氬彧璺熺潃杞瓙杞紝鑷韩涓嶅啀鏃嬭浆锛堝惁鍒欎細杞袱鍊嶈搴︼級 */
+.knob-mark {
+  transform: none !important;
+  transform-origin: 50% 50% !important;
+  position: absolute;
+  left: 50%;
+  top: 7%;
+  width: 3px;
+  height: 24%;
+  margin-left: -1.5px;
+  border-radius: 2px;
+  background: linear-gradient(180deg, #ff7a4d 0%, #ff2f10 55%, #a81a06 100%);
+  box-shadow: 0 0 9px rgba(255, 80, 45, 0.9);
+}
+/* 涓績娲诲尯 */
+.knob-center {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 84%; height: 84%;
+  transform: translate(-50%, -50%);
+  border-radius: 50%;
+  cursor: pointer;
+  z-index: 5;
+}
+/* 鎵囧尯娲诲尯 */
+.knob-sec {
+  position: absolute;
+  left: 50%; top: 50%;
+  width: 170%; height: 96%;
+  margin-left: -85%;
+  margin-top: 3%;
+  cursor: pointer;
+  z-index: 4;
+  opacity: 0;
+  transition: background 0.15s;
+}
+.knob-sec:hover { opacity: 1; background: radial-gradient(circle at 50% 0%, rgba(255,255,255,0.13), transparent 62%); }
+.knob-sec.s3 { clip-path: polygon(50% 0%, 0% 100%, 26% 100%); }
+.knob-sec.s2 { clip-path: polygon(50% 0%, 26% 100%, 50% 100%); }
+.knob-sec.s1 { clip-path: polygon(50% 0%, 50% 100%, 74% 100%); }
+.knob-sec.s0 { clip-path: polygon(50% 0%, 74% 100%, 100% 100%); }
+.knob-sec.is-on { opacity: 1; }
+/* 鍒诲害绾癸細鍦嗗績瀵归綈鏃嬮挳涓績锛岀暐澶т簬鏃嬮挳 */
+.knob-ticks {
+  left: 50% !important;
+  top: 50% !important;
+  width: 124% !important;
+  height: 124% !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 255, 255, 0.40) 0deg 0.9deg,
+    rgba(0, 0, 0, 0) 0.9deg 5deg) !important;
+  -webkit-mask: radial-gradient(circle, transparent 0 47%, #000 47% 50%, transparent 50%) !important;
+  mask: radial-gradient(circle, transparent 0 47%, #000 47% 50%, transparent 50%) !important;
+  opacity: 0.5 !important;
+}
+/* 鍒诲害绾?v2锛氬彲瑙佺殑鐭埢绾跨幆锛屼綅浜庢棆閽缂?*/
+.knob-ticks {
+  left: 50% !important;
+  top: 50% !important;
+  width: 136% !important;
+  height: 136% !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(232, 236, 240, 0.85) 0deg 1.1deg,
+    rgba(0, 0, 0, 0) 1.1deg 7.5deg) !important;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 86%, #000 86% 99%, transparent 99%) !important;
+  mask: radial-gradient(circle closest-side, transparent 0 86%, #000 86% 99%, transparent 99%) !important;
+  opacity: 0.85 !important;
+  z-index: 0;
+}
+/* 鎶曞奖鍥哄畾鍦ㄦ棆閽灞傦紝涓嶉殢鏃嬭浆 */
+.knob {
+  border-radius: 50%;
+  box-shadow: 0 12px 22px rgba(0, 0, 0, 0.7) !important;
+}
+.knob-rotor {
+  box-shadow:
+    inset 0 7px 12px rgba(255, 255, 255, 0.7),
+    inset 0 -12px 18px rgba(0, 0, 0, 0.6) !important;
+}
+/* 鍒诲害绾?v3锛氬姞绮椼€佹彁浜紝纭繚鍙 */
+.knob-ticks {
+  width: 150% !important;
+  height: 150% !important;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 255, 255, 0.95) 0deg 1.5deg,
+    rgba(255, 255, 255, 0) 1.5deg 6deg) !important;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 80%, #000 80% 99%, transparent 99%) !important;
+  mask: radial-gradient(circle closest-side, transparent 0 80%, #000 80% 99%, transparent 99%) !important;
+  opacity: 1 !important;
+}
+/* 鍒诲害绾?v4锛氭斁杩?.knob 鍐呴儴锛岀洿鎺ヤ互鏃嬮挳鐩掍负鍩哄噯 */
+.knob .knob-ticks {
+  position: absolute !important;
+  left: 50% !important;
+  top: 50% !important;
+  width: 146% !important;
+  height: 146% !important;
+  margin: 0 !important;
+  transform: translate(-50%, -50%) !important;
+  border-radius: 50%;
+  z-index: -1 !important;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 255, 255, 1) 0deg 1.6deg,
+    rgba(255, 255, 255, 0) 1.6deg 7deg) !important;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 78%, #000 78% 100%) !important;
+  mask: radial-gradient(circle closest-side, transparent 0 78%, #000 78% 100%) !important;
+  opacity: 0.7 !important;
+  pointer-events: none;
+}
+/* 鍒诲害绾?v5锛氭敹缁嗐€侀檷浜害锛岃创鍚堟棆閽缂?*/
+.knob .knob-ticks {
+  width: 138% !important;
+  height: 138% !important;
+  background: repeating-conic-gradient(from 0deg,
+    rgba(255, 255, 255, 0.8) 0deg 1.1deg,
+    rgba(255, 255, 255, 0) 1.1deg 7deg) !important;
+  -webkit-mask: radial-gradient(circle closest-side, transparent 0 88%, #000 88% 100%) !important;
+  mask: radial-gradient(circle closest-side, transparent 0 88%, #000 88% 100%) !important;
+  opacity: 0.5 !important;
+}
+/* 鍒诲害鐜敹绱э細鍗″湪鏃嬮挳澶栫紭涓庢寚绀虹伅涔嬮棿 */
+.knob .knob-ticks {
+  width: 118% !important;
+  height: 118% !important;
+  opacity: 0.45 !important;
+}
+/* 鎵€鏈変細鏃嬭浆鐨勫眰鍙繚鐣欏唴闃村奖锛屽鎶曞奖缁熶竴浜ょ粰闈欐€佺殑 .knob */
+.knob-rotor { box-shadow:
+  inset 0 7px 12px rgba(255, 255, 255, 0.7),
+  inset 0 -12px 18px rgba(0, 0, 0, 0.6) !important; }
+.knob-face { box-shadow:
+  inset 0 3px 5px rgba(255, 255, 255, 0.75),
+  inset 0 -7px 14px rgba(0, 0, 0, 0.38) !important; }
+.knob-side { box-shadow: none !important; }
+.knob {
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.75),
+              0 4px 10px rgba(0, 0, 0, 0.55) !important;
+}
+/* 鏌遍潰鏄庢殫鍥哄畾鍦ㄥ灞傦紙涓嶆棆杞級锛岃浆瀛愬彧淇濈暀椤堕潰 */
+.knob {
+  border-radius: 50% !important;
+  background: linear-gradient(180deg,
+    #f0f3f6 0%, #d6dbe0 12%, #b3b9c0 42%,
+    #8e949b 70%, #6a7077 88%, #4c5157 100%) !important;
+  box-shadow: 0 14px 26px rgba(0, 0, 0, 0.75),
+              0 4px 10px rgba(0, 0, 0, 0.55) !important;
+}
+.knob-rotor {
+  background: none !important;
+  box-shadow: none !important;
+}
+/* 鍚堟垚鍣ㄩ潰鏉匡細棰勮鍗＄墖 + 妯″潡鍒楄〃 */
+.synth-card {
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.03);
+  padding: 6px 10px 10px;
+  margin-bottom: 10px;
+}
+.synth-card.is-on { border-color: rgba(255, 90, 105, 0.55); }
+.synth-card .synth-pre { border: 0; background: none; padding: 10px 4px; }
+.synth-card .synth-pre:hover { transform: none; box-shadow: none; }
+.synth-mods { display: flex; flex-direction: column; gap: 4px; margin: 4px 0 8px; }
+.synth-mod {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 30px;
+  padding: 0 6px;
+  border-radius: 7px;
+  background: rgba(0, 0, 0, 0.28);
+  color: #c8cdd3;
+  font-size: 12.5px;
+}
+.synth-mod em { font-style: normal; color: #6f757c; width: 14px; }
+.synth-mod span { flex: 1; }
+.synth-mod button {
+  width: 22px; height: 22px;
+  border: 0; border-radius: 5px;
+  background: rgba(255, 255, 255, 0.07);
+  color: #a9aeb5; cursor: pointer; font-size: 12px;
+}
+.synth-mod button:hover { background: rgba(255, 255, 255, 0.18); color: #fff; }
+.synth-add {
+  width: 100%; height: 30px;
+  border-radius: 7px;
+  border: 1px dashed rgba(255, 255, 255, 0.18);
+  background: transparent;
+  color: #9aa0a7; font-size: 12.5px; cursor: pointer;
+}
+/* 鍧囪　鍣ㄩ潰鏉?*/
+.eq-tabs { display: flex; gap: 8px; margin-bottom: 12px; }
+.eq-tab {
+  flex: 1; height: 34px; border-radius: 9px;
+  border: 1px solid rgba(255,255,255,.12);
+  background: rgba(255,255,255,.04);
+  color: #b9bfc6; font-size: 13px; cursor: pointer;
+}
+.eq-tab.is-on { border-color: rgba(255,90,105,.7); color: #fff; background: rgba(255,90,105,.12); }
+.eq-select {
+  width: 100%; height: 36px; margin-bottom: 16px;
+  border-radius: 9px; border: 1px solid rgba(255,255,255,.14);
+  background: rgba(255,255,255,.05); color: #dfe3e7; font-size: 14px; padding: 0 10px;
+}
+.eq-band { display: flex; justify-content: space-between; gap: 4px; padding: 8px 0 6px; }
+.eq-band.is-off { opacity: .45; }
+.eq-col { flex: 1; display: flex; flex-direction: column; align-items: center; gap: 8px; }
+.eq-db { font-size: 11px; color: #9aa0a7; min-height: 14px; }
+.eq-hz { font-size: 10px; color: #6f757c; }
+.eq-col input[type="range"] {
+  -webkit-appearance: slider-vertical;
+  writing-mode: vertical-lr;
+  direction: rtl;
+  width: 6px; height: 170px;
+  accent-color: #ff5a69;
+  background: transparent;
+}
+.eq-tip { margin-top: 14px; font-size: 12px; color: #7d828a; line-height: 1.7; }
+.eq-power {
+  width: 100%; height: 36px; margin-bottom: 10px;
+  border-radius: 9px; border: 1px solid rgba(255,255,255,.16);
+  background: rgba(255,255,255,.05); color: #c6cbd1;
+  font-size: 13px; cursor: pointer;
+}
+.eq-power.is-on { border-color: rgba(90,220,130,.6); color: #b8ffd0; background: rgba(60,200,110,.12); }
+
+
+/* 鐐归樀灞忥細鍔犻珮 1.3 鍊嶃€佸悜宸﹀姞瀹?1.1 鍊?*/
+.dotdisplay {
+  left: 870px !important;
+  top: 571px !important;
+  width: 215px !important;
+  height: 56px !important;
+  padding: 5px 11px !important;
+}
+.dotdisplay .dd-row { height: 23px !important; line-height: 23px !important; }
+.dotdisplay .dd-text { font-size: 17px !important; }
+.dotdisplay .dd-sub .dd-text { font-size: 12.5px !important; }
+.dotdisplay .dd-time { font-size: 12px !important; }
+.seek-tip {
+  position: absolute;
+  bottom: calc(100% + 10px);
+  left: 0;
+  transform: translateX(-50%);
+  z-index: 30;
+  padding: 5px 9px;
+  border-radius: 7px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(18, 19, 23, 0.92);
+  color: #f1e5d8;
+  font-family: "Consolas", "Courier New", monospace;
+  font-size: 11px;
+  letter-spacing: 0.03em;
+  white-space: nowrap;
+  pointer-events: none;
+  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.45);
+}
+.seek-tip[hidden] { display: none; }
+
+/* 鎹㈡瓕鏃剁殑鐢靛瓙鏄惧儚绠￠棯鐑?*/
+@keyframes crtFlicker {
+  0%   { opacity: 0.55; }
+  6%   { opacity: 1; }
+  10%  { opacity: 0.72; }
+  16%  { opacity: 1; }
+  24%  { opacity: 0.86; }
+  32%  { opacity: 1; }
+  100% { opacity: 1; }
+}
+.dotdisplay.is-flicker .dd-text {
+  animation: crtFlicker 0.34s steps(1, end) 1;
+}
+/* 鏋佹贰鐨勬壂鎻忕嚎锛屽彧鍘嬪湪鏂囧瓧琛屼笂 */
+.dotdisplay.is-flicker::before {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; top: 0;
+  height: 40%;
+  background: linear-gradient(180deg,
+    rgba(255, 200, 160, 0) 0%,
+    rgba(255, 200, 160, 0.07) 60%,
+    rgba(255, 200, 160, 0) 100%);
+  animation: crtSweep 0.34s ease-out 1;
+  pointer-events: none;
+  z-index: 3;
+}
+@keyframes crtSweep {
+  0%   { transform: translateY(-100%); }
+  100% { transform: translateY(260%); }
+}
+
+/* 涓夋。寮€鍏冲啀涓婄Щ涓€鐐?*/
+.switches { top: 389px !important; }
+

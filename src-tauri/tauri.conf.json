@@ -1,0 +1,28 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "StefMusic",
+  "version": "0.1.0",
+  "identifier": "com.stefmusic.player",
+  "build": {
+    "frontendDist": "../app"
+  },
+  "app": {
+    "withGlobalTauri": true,
+    "windows": [],
+    "security": {
+      "csp": null
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": ["nsis"],
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/icon.png", "icons/icon.ico"],
+    "windows": {
+      "nsis": {
+        "installMode": "perMachine"
+      }
+    },
+    "shortDescription": "拟物黑胶本地音乐播放器",
+    "longDescription": "StefMusic - 拟物风格黑胶唱片机本地音乐播放器，支持唱片机皮肤与专辑柜。"
+  }
+}

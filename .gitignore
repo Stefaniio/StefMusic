@@ -1,0 +1,36 @@
+# Build outputs
+src-tauri/target/
+.cargo/
+.rustup/
+.tools/
+.tmp*/
+node_modules/
+release/
+
+# Runtime data
+settings.json
+StefMusic-userdata-*.json
+webview-data/
+cover-cache/
+tray-*.log
+*.log
+
+# Binaries and local archives
+*.exe
+*.msi
+*.zip
+*.bak*
+*.sha256
+
+# Local development backups / references
+testversion*/
+ref/
+docs/*.png
+need to fix.txt
+
+# Editor / OS
+.vscode/
+.idea/
+*.user
+Thumbs.db
+.DS_Store
