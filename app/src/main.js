@@ -1,6 +1,6 @@
 import { icons, mountIcons } from "./icons.js";
 import { bridge, isDesktop } from "./bridge.js";
-import { getLyrics, lyricIndexAt, parseLrc } from "./lyrics.js";
+import { getLyrics, lyricIndexAt, parseLyricText } from "./lyrics.js";
 import * as eq from "./eq.js";
 import { createPlayer } from "./player.js";
 import { LANG_KEY, getInitialLang, translateString } from "./i18n.js";
@@ -2280,7 +2280,7 @@ function lyricCacheSet(track, res) {
 }
 
 function lyricTextToLines(text, track) {
-  const synced = parseLrc(text);
+  const synced = parseLyricText(text);
   if (synced.length) return synced;
   const rows = String(text)
     .split(/\r?\n/)
