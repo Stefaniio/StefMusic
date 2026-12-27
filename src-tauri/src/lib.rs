@@ -7,6 +7,7 @@ mod audio;
 mod eqsource;
 mod media;
 mod scratch;
+mod smtc;
 mod symsource;
 
 use std::fs;
@@ -549,6 +550,30 @@ fn audio_scratch(engine: EngineState<'_>, speed: f32) {
     engine.set_speed(speed.clamp(-4.0, 4.0));
 }
 
+/* ---------------- 系统媒体控制（Windows SMTC） ---------------- */
+type SmtcState<'a> = State<'a, Arc<smtc::Smtc>>;
+
+#[tauri::command]
+fn smtc_meta(ctl: SmtcState<'_>, title: String, artist: String, album: String, cover: Option<String>) {
+    ctl.set_meta(smtc::TrackMeta {
+        title,
+        artist,
+        album,
+        cover: cover.filter(|c| !c.is_empty()),
+    });
+}
+
+#[tauri::command]
+fn smtc_playing(ctl: SmtcState<'_>, playing: bool) {
+    ctl.set_playing(playing);
+}
+
+#[tauri::command]
+fn smtc_timeline(ctl: SmtcState<'_>, pos: f64, dur: f64) {
+    ctl.set_timeline(pos, dur);
+}
+
+
 fn show_main_window(app: &tauri::AppHandle) {
     if let Some(win) = app.get_webview_window("main") {
         let _ = win.show();
@@ -640,6 +665,8 @@ pub fn run() {
         })
         .setup(|app| {
             init_window(app)?;
+            // 系统媒体控制（SMTC）：仅 Windows 生效，其它平台是空实现。
+            app.manage(Arc::new(smtc::Smtc::new(app.handle().clone())));
             // Build the tray from a background thread: the tray builder waits
             // for the main event loop, so doing it inline in setup can block
             // the window from ever being shown.
@@ -677,7 +704,10 @@ pub fn run() {
             audio_volume,
             audio_status,
             audio_eq,
-            audio_scratch
+            audio_scratch,
+            smtc_meta,
+            smtc_playing,
+            smtc_timeline
         ])
         .run(tauri::generate_context!())
         .expect("error while running StefMusic");
