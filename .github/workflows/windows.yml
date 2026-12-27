@@ -27,12 +27,9 @@ jobs:
         with:
           workspaces: src-tauri
 
-      - name: Generate app icons
-        if: hashFiles('app-icon.png') != ''
-        run: npx --yes @tauri-apps/cli@2 icon app-icon.png
-
-      - name: Force refresh embedded icon
-        if: hashFiles('app-icon.png') != ''
+      # 图标已作为成品提交在 src-tauri/icons（含多尺寸独立渲染的 icon.ico）。
+      # 强制重编本程序，确保新版图标真正嵌入 exe，不被增量缓存沿用旧图标。
+      - name: Force rebuild to embed new icon
         working-directory: src-tauri
         run: cargo clean -p stefmusic
 
