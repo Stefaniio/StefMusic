@@ -898,7 +898,10 @@ function smtcPushMeta(t, album) {
     title: (t && t.title) || "StefMusic",
     artist: (t && t.artist) || "",
     album: (album && album.name) || (t && t.album) || "",
-    cover: (t && t.coverPath) || null,
+    cover:
+      t && t.cover && /^(?:[a-zA-Z]:[\\/]|\/)/.test(t.cover)
+        ? t.cover
+        : null,
   });
 }
 function smtcPushPlaying() {
