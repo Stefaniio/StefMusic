@@ -296,6 +296,15 @@
               </select>
             </div>
             <div class="mine-row">
+              <span>封面缓存位置</span>
+              <div class="mine-actions">
+                <button class="mine-btn" id="btnCoverDirPick">选择…</button>
+                <button class="mine-btn" id="btnCoverDirReset">恢复默认</button>
+              </div>
+            </div>
+            <div class="mine-dir" id="mineCoverDir">正在读取…</div>
+            <div class="mine-dir">默认保存在软件安装目录下的 cover-cache 文件夹；若安装目录不可写（例如装在 Program Files），会自动改用用户数据目录，也可在此手动指定到任意文件夹。点击路径可在资源管理器中打开。</div>
+            <div class="mine-row">
               <span>歌词源</span>
               <select class="mine-select" id="mineLyricSource">
                 <option value="auto">自动（国内源优先）</option>

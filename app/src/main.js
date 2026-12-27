@@ -6374,6 +6374,40 @@ function bind() {
       toast(S.onlineCover === "off" ? "在线封面已关闭" : "缺失封面时将自动补全");
     });
   }
+  const coverDirEl = $("#mineCoverDir");
+  const coverDirBtn = $("#btnCoverDirPick");
+  const refreshCoverDir = async () => {
+    if (!coverDirEl) return;
+    const p = (await bridge.coverCachePath?.()) || "";
+    coverDirEl.textContent = p || "仅桌面端可用";
+  };
+  refreshCoverDir();
+  if (coverDirBtn) {
+    coverDirBtn.disabled = !isDesktop;
+    coverDirBtn.addEventListener("click", async () => {
+      const dir = await bridge.pickCoverDir?.();
+      if (!dir) return;
+      await bridge.saveSettings?.({ cover_cache_dir: dir });
+      S.settings = { ...(S.settings || {}), cover_cache_dir: dir };
+      refreshCoverDir();
+      toast("封面缓存目录已更新，新封面会存到这里");
+    });
+  }
+  const coverDirReset = $("#btnCoverDirReset");
+  if (coverDirReset) {
+    coverDirReset.disabled = !isDesktop;
+    coverDirReset.addEventListener("click", async () => {
+      await bridge.saveSettings?.({ cover_cache_dir: null });
+      S.settings = { ...(S.settings || {}), cover_cache_dir: null };
+      refreshCoverDir();
+      toast("已恢复为安装目录内的 cover-cache");
+    });
+  }
+  if (coverDirEl && isDesktop) {
+    coverDirEl.style.cursor = "pointer";
+    coverDirEl.title = "点击打开封面缓存目录";
+    coverDirEl.addEventListener("click", () => bridge.openCoverDir?.());
+  }
   const lyricSrcSel = $("#mineLyricSource");
   if (lyricSrcSel) {
     lyricSrcSel.value = S.lyricSource || "auto";

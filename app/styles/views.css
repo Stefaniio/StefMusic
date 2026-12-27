@@ -1381,6 +1381,7 @@ body.cab-dragging .cab-sleeve { pointer-events: none; }
   font-size: 15.5px;
   color: #d4d9df;
 }
+.mine-actions { display: flex; gap: 8px; }
 .mine-btn, .mine-select {
   height: 34px;
   padding: 0 14px;

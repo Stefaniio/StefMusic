@@ -73,6 +73,30 @@ export const bridge = {
     }
   },
 
+  /* 封面缓存目录：默认在安装目录的 cover-cache，可自定义 */
+  async coverCachePath() {
+    if (!T) return "";
+    try {
+      return await invoke("cover_cache_path");
+    } catch {
+      return "";
+    }
+  },
+
+  async pickCoverDir() {
+    if (!T) return null;
+    try {
+      return await invoke("pick_cover_dir");
+    } catch {
+      return null;
+    }
+  },
+
+  openCoverDir() {
+    if (!T) return;
+    invoke("open_cover_dir").catch(() => {});
+  },
+
   async trackLyrics(path) {
     if (!T || !path) return null;
     try {

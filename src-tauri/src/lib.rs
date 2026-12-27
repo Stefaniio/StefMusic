@@ -53,6 +53,9 @@ pub struct Settings {
     pub gpu_accel: Option<bool>,
     #[serde(default)]
     pub window_size: Option<Vec<f64>>,
+    /// 用户自定义的封面缓存目录；为空时用默认位置（安装目录优先）。
+    #[serde(default)]
+    pub cover_cache_dir: Option<String>,
 }
 
 fn is_audio(p: &Path) -> bool {
@@ -174,8 +177,40 @@ fn platform_data_dir() -> PathBuf {
     base.join(".local").join("share").join("StefMusic")
 }
 
+/// 生效的封面缓存目录。启动与保存设置时刷新；解析一次后缓存，避免每次都要探测。
+static COVER_DIR: Mutex<Option<PathBuf>> = Mutex::new(None);
+
+/// 默认封面缓存目录：优先放在软件安装目录（exe 同级）的 cover-cache，
+/// 安装目录不可写时（例如装在 Program Files 且安装时未授权）退回用户数据目录。
+fn default_cover_cache_dir() -> PathBuf {
+    let candidate = exe_dir().join("cover-cache");
+    if fs::create_dir_all(&candidate).is_ok()
+        && fs::write(candidate.join(".stef-cache-probe"), b"1").is_ok()
+    {
+        let _ = fs::remove_file(candidate.join(".stef-cache-probe"));
+        return candidate;
+    }
+    writable_data_dir().join("cover-cache")
+}
+
+/// 设置变化后刷新生效目录：overridden 非空时用用户指定文件夹，否则回到默认规则。
+fn refresh_cover_dir(overridden: Option<&str>) {
+    let dir = overridden
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(PathBuf::from)
+        .unwrap_or_else(default_cover_cache_dir);
+    if let Ok(mut guard) = COVER_DIR.lock() {
+        *guard = Some(dir);
+    }
+}
+
 fn cover_cache_dir() -> PathBuf {
-    let dir = writable_data_dir().join("cover-cache");
+    let dir = COVER_DIR
+        .lock()
+        .ok()
+        .and_then(|g| g.clone())
+        .unwrap_or_else(default_cover_cache_dir);
     let _ = fs::create_dir_all(&dir);
     dir
 }
@@ -399,6 +434,53 @@ async fn pick_folder() -> Option<String> {
     .map(|p| p.to_string_lossy().into_owned())
 }
 
+/// 让用户挑选封面缓存文件夹，用于覆盖默认位置。
+#[tauri::command]
+async fn pick_cover_dir() -> Option<String> {
+    tauri::async_runtime::spawn_blocking(|| {
+        rfd::FileDialog::new()
+            .set_title("选择封面缓存文件夹")
+            .pick_folder()
+    })
+    .await
+    .ok()?
+    .map(|p| p.to_string_lossy().into_owned())
+}
+
+/// 当前生效的封面缓存目录绝对路径，供设置界面显示。
+#[tauri::command]
+fn cover_cache_path() -> String {
+    cover_cache_dir().to_string_lossy().into_owned()
+}
+
+/// 在系统文件管理器里打开封面缓存目录。
+#[tauri::command]
+fn open_cover_dir() -> Result<(), String> {
+    let dir = cover_cache_dir();
+    #[cfg(target_os = "windows")]
+    {
+        std::process::Command::new("explorer")
+            .arg(dir.as_os_str())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(target_os = "macos")]
+    {
+        std::process::Command::new("open")
+            .arg(dir.as_os_str())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    #[cfg(all(unix, not(target_os = "macos")))]
+    {
+        std::process::Command::new("xdg-open")
+            .arg(dir.as_os_str())
+            .spawn()
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(())
+}
+
 #[tauri::command]
 fn open_url(url: String) -> Result<(), String> {
     let url = url.trim();
@@ -450,10 +532,12 @@ fn open_url(url: String) -> Result<(), String> {
 
 #[tauri::command]
 fn load_settings() -> Settings {
-    fs::read_to_string(settings_path())
+    let settings: Settings = fs::read_to_string(settings_path())
         .ok()
         .and_then(|s| serde_json::from_str(&s).ok())
-        .unwrap_or_default()
+        .unwrap_or_default();
+    refresh_cover_dir(settings.cover_cache_dir.as_deref());
+    settings
 }
 
 #[tauri::command]
@@ -461,6 +545,7 @@ fn save_settings(settings: Settings) {
     if let Ok(s) = serde_json::to_string_pretty(&settings) {
         let _ = fs::write(settings_path(), s);
     }
+    refresh_cover_dir(settings.cover_cache_dir.as_deref());
 }
 
 /// Persist the logical window size (not physical pixels) so it survives
@@ -746,6 +831,9 @@ pub fn run() {
             track_lyrics,
             fetch_cover,
             pick_folder,
+            pick_cover_dir,
+            cover_cache_path,
+            open_cover_dir,
             open_url,
             load_settings,
             save_settings,
