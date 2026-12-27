@@ -27,6 +27,10 @@ jobs:
         with:
           workspaces: src-tauri
 
+      - name: Generate app icons
+        if: hashFiles('app-icon.png') != ''
+        run: npx --yes @tauri-apps/cli@2 icon app-icon.png
+
       - name: Build NSIS installer and portable exe
         run: npx --yes @tauri-apps/cli@2 build --bundles nsis
 
