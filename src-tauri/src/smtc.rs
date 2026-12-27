@@ -96,16 +96,19 @@ mod win {
     use super::{Cmd, TrackMeta};
     use tauri::Emitter;
     use windows::core::HSTRING;
-    use windows::Foundation::{TimeSpan, TypedEventHandler};
+    use windows::Foundation::{
+        IAsyncOperation, TimeSpan, TypedEventHandler,
+    };
     use windows::Media::Playback::MediaPlayer;
     use windows::Media::{
         MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls,
-        SystemMediaTransportControlsButton, SystemMediaTransportControlsButtonPressedEventArgs,
+        SystemMediaTransportControlsButton,
+        SystemMediaTransportControlsButtonPressedEventArgs,
         SystemMediaTransportControlsTimelineProperties,
     };
-    use windows::Storage::FileProperties::ThumbnailMode;
-    use windows::Storage::StorageFile;
-    use windows::Storage::Streams::RandomAccessStreamReference;
+    use windows::Storage::Streams::{
+        DataWriter, InMemoryRandomAccessStream, RandomAccessStreamReference,
+    };
     use windows::Win32::System::Com::{CoInitializeEx, COINIT_MULTITHREADED};
 
     /// SMTC 的时间轴以 100ns 为单位：1 秒 = 10,000,000。
@@ -146,18 +149,19 @@ mod win {
         let _ = smtc.SetIsStopEnabled(true);
 
         // 系统媒体键 → 前端事件；前端收到后按自己的界面逻辑执行。
+        // 回调第二参是 &EventArgs 引用（不是 Option），直接读 Button()。
         let handler = TypedEventHandler::<
             SystemMediaTransportControls,
             SystemMediaTransportControlsButtonPressedEventArgs,
         >::new({
             let app = app.clone();
             move |_sender, args| {
-                let name = match args.and_then(|a| a.Button().ok()) {
-                    Some(SystemMediaTransportControlsButton::Play) => "play",
-                    Some(SystemMediaTransportControlsButton::Pause) => "pause",
-                    Some(SystemMediaTransportControlsButton::Next) => "next",
-                    Some(SystemMediaTransportControlsButton::Previous) => "prev",
-                    Some(SystemMediaTransportControlsButton::Stop) => "stop",
+                let name = match args.Button() {
+                    Ok(SystemMediaTransportControlsButton::Play) => "play",
+                    Ok(SystemMediaTransportControlsButton::Pause) => "pause",
+                    Ok(SystemMediaTransportControlsButton::Next) => "next",
+                    Ok(SystemMediaTransportControlsButton::Previous) => "prev",
+                    Ok(SystemMediaTransportControlsButton::Stop) => "stop",
                     _ => return Ok(()),
                 };
                 let _ = app.emit("smtc-control", name);
@@ -190,6 +194,23 @@ mod win {
         }
     }
 
+    /// 把封面字节写进内存随机访问流，供 SMTC 引用。
+    ///
+    /// cover-cache 里的文件是无扩展名的 `.img`（实际是 JPEG/PNG 字节），
+    /// 走 StorageFile 缩略图那条路系统可能按扩展名识别不了格式；
+    /// 直接喂字节最稳，解码器按文件头判断类型。
+    fn thumbnail_from_bytes(
+        bytes: &[u8],
+    ) -> windows::core::Result<RandomAccessStreamReference> {
+        let stream = InMemoryRandomAccessStream::new()?;
+        let writer = DataWriter::CreateDataWriter(&stream.GetOutputStreamAt(0)?)?;
+        writer.WriteBytes(bytes)?;
+        writer.StoreAsync()?.get()?;
+        writer.FlushAsync()?.get()?;
+        let _ = writer.DetachStream();
+        RandomAccessStreamReference::CreateFromStream(&stream)
+    }
+
     /// 更新标题 / 艺术家 / 专辑 / 封面，并刷新系统 UI。
     fn apply_meta(
         smtc: &SystemMediaTransportControls,
@@ -203,17 +224,13 @@ mod win {
         props.SetArtist(&HSTRING::from(meta.artist.as_str()))?;
         props.SetAlbumTitle(&HSTRING::from(meta.album.as_str()))?;
 
-        // 封面：优先取系统按 MusicView 生成的缩略图，失败再退回直接引用原文件。
+        // 封面：读取本地图片字节，写进内存流交给系统 UI。
         if let Some(path) = meta.cover.as_deref().filter(|p| !p.is_empty()) {
-            let hpath = HSTRING::from(path);
-            if let Ok(file) = StorageFile::GetFileFromPathAsync(&hpath).and_then(|op| op.get()) {
-                let thumb = file
-                    .GetThumbnailAsyncOverloadDefaultSizeDefaultOptions(ThumbnailMode::MusicView)
-                    .and_then(|op| op.get());
-                if let Ok(t) = thumb {
-                    let _ = updater.SetThumbnail(&RandomAccessStreamReference::CreateFromStream(&t)?);
-                } else if let Ok(r) = RandomAccessStreamReference::CreateFromFile(&file) {
-                    let _ = updater.SetThumbnail(&r);
+            if let Ok(bytes) = std::fs::read(path) {
+                if !bytes.is_empty() {
+                    if let Ok(r) = thumbnail_from_bytes(&bytes) {
+                        let _ = updater.SetThumbnail(&r);
+                    }
                 }
             }
         }
@@ -234,9 +251,13 @@ mod win {
         dur: f64,
     ) -> windows::core::Result<()> {
         let tl = SystemMediaTransportControlsTimelineProperties::new()?;
-        let end = TimeSpan { Duration: to_hns(dur) };
+        let end = TimeSpan {
+            Duration: to_hns(dur),
+        };
         tl.SetStartTime(TimeSpan { Duration: 0 })?;
-        tl.SetPosition(TimeSpan { Duration: to_hns(pos) })?;
+        tl.SetPosition(TimeSpan {
+            Duration: to_hns(pos),
+        })?;
         tl.SetEndTime(end)?;
         tl.SetMinSeekTime(TimeSpan { Duration: 0 })?;
         tl.SetMaxSeekTime(end)?;
