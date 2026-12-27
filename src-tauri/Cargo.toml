@@ -1,6 +1,6 @@
 [package]
 name = "stefmusic"
-version = "0.1.0"
+version = "0.1.1"
 description = "StefMusic - 拟物黑胶本地音乐播放器"
 authors = ["Stefanie"]
 edition = "2021"
@@ -29,15 +29,6 @@ rfd = "0.15"
 
 [target.'cfg(windows)'.dependencies]
 windows-sys = { version = "0.59", features = ["Win32_UI_Shell", "Win32_Foundation"] }
-windows = { version = "0.59", features = [
-    "Foundation",
-    "Media",
-    "Media_Playback",
-    "Storage",
-    "Storage_Streams",
-    "Storage_FileProperties",
-    "Win32_System_Com",
-] }
 
 [profile.release]
 codegen-units = 1
