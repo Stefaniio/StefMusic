@@ -135,40 +135,11 @@ mod win {
         (sec * HNS_PER_SEC).round() as i64
     }
 
-    /// 诊断日志。Windows 下 GUI 程序没有控制台，出问题时把这个文件发回来即可定位。
-    /// 位置：`%LOCALAPPDATA%\StefMusic\smtc.log`，取不到该环境变量时退回临时目录。
-    fn log(msg: &str) {
-        const MAX_BYTES: u64 = 1 << 20;
-        let dir = match std::env::var("LOCALAPPDATA") {
-            Ok(p) if !p.is_empty() => std::path::PathBuf::from(p).join("StefMusic"),
-            _ => std::env::temp_dir().join("StefMusic"),
-        };
-        let _ = std::fs::create_dir_all(&dir);
-        let path = dir.join("smtc.log");
-        if let Ok(meta) = std::fs::metadata(&path) {
-            if meta.len() > MAX_BYTES {
-                let _ = std::fs::remove_file(&path);
-            }
-        }
-        let secs = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_secs())
-            .unwrap_or(0);
-        use std::io::Write;
-        if let Ok(mut f) = std::fs::OpenOptions::new()
-            .create(true)
-            .append(true)
-            .open(&path)
-        {
-            let _ = writeln!(f, "[{secs}] {msg}");
-        }
-    }
-
     /// 同一次按键在部分系统上会同时从两条通路到达；250ms 内的同名按键只放行一次，
     /// 避免上一首 / 下一首被当成连点执行两次。
     static LAST_EVENT: Mutex<Option<(&'static str, Instant)>> = Mutex::new(None);
 
-    /// 把一条控制指令发给前端。两条通路都走这里，顺带做去重与日志。
+    /// 把一条控制指令发给前端。两条通路都走这里，顺带做去重。
     fn dispatch(app: &tauri::AppHandle, name: &'static str) {
         {
             let mut last = match LAST_EVENT.lock() {
@@ -183,15 +154,7 @@ mod win {
             }
             *last = Some((name, now));
         }
-        log(&format!("dispatch: {name}"));
         let _ = app.emit("smtc-control", name);
-    }
-
-    fn log_subscribed(what: &str, result: windows::core::Result<i64>) {
-        match result {
-            Ok(_) => log(&format!("subscribed: {what}")),
-            Err(e) => log(&format!("subscribe {what} failed: {e}")),
-        }
     }
 
     pub fn run(app: tauri::AppHandle, rx: Receiver<Cmd>) {
@@ -203,51 +166,34 @@ mod win {
 
         let player = match MediaPlayer::new() {
             Ok(p) => p,
-            Err(e) => {
-                log(&format!("MediaPlayer::new failed: {e}"));
-                return;
-            }
+            Err(_) => return,
         };
 
-        // 关键一步。不通过 MediaPlayer 播放时，系统默认按"MediaPlayer 没有可播内容"
+        // 不通过 MediaPlayer 播放时，系统默认按"MediaPlayer 没有可播内容"
         // 把媒体按钮置灰，且命令由 CommandManager 接管（此状态下 ButtonPressed 不触发）。
         // 所以既关掉 CommandManager，又把四个命令的启用策略强制设为 Always：
         // 前者让回调回到 ButtonPressed，后者保证按钮无论如何都不会被系统灰掉。
         let cm = match player.CommandManager() {
             Ok(cm) => Some(cm),
-            Err(e) => {
-                log(&format!("CommandManager unavailable: {e}"));
-                None
-            }
+            Err(_) => None,
         };
         if let Some(cm) = cm.as_ref() {
-            match cm.SetIsEnabled(false) {
-                Ok(()) => log("CommandManager disabled"),
-                Err(e) => log(&format!("CommandManager disable failed: {e}")),
-            }
-            for (tag, behavior) in [
-                ("play", cm.PlayBehavior()),
-                ("pause", cm.PauseBehavior()),
-                ("next", cm.NextBehavior()),
-                ("prev", cm.PreviousBehavior()),
+            let _ = cm.SetIsEnabled(false);
+            for behavior in [
+                cm.PlayBehavior(),
+                cm.PauseBehavior(),
+                cm.NextBehavior(),
+                cm.PreviousBehavior(),
             ] {
-                match behavior {
-                    Ok(behavior) => match behavior.SetEnablingRule(MediaCommandEnablingRule::Always)
-                    {
-                        Ok(()) => log(&format!("enabling rule = always: {tag}")),
-                        Err(e) => log(&format!("set enabling rule failed ({tag}): {e}")),
-                    },
-                    Err(e) => log(&format!("behavior unavailable ({tag}): {e}")),
+                if let Ok(behavior) = behavior {
+                    let _ = behavior.SetEnablingRule(MediaCommandEnablingRule::Always);
                 }
             }
         }
 
         let smtc = match player.SystemMediaTransportControls() {
             Ok(s) => s,
-            Err(e) => {
-                log(&format!("SystemMediaTransportControls unavailable: {e}"));
-                return;
-            }
+            Err(_) => return,
         };
 
         let _ = smtc.SetIsEnabled(true);
@@ -256,7 +202,6 @@ mod win {
         let _ = smtc.SetIsNextEnabled(true);
         let _ = smtc.SetIsPreviousEnabled(true);
         let _ = smtc.SetIsStopEnabled(true);
-        log("smtc ready");
 
         // 通路一：SMTC 的 ButtonPressed（CommandManager 被关掉时按钮回调走这条）。
         // 注意：windows crate 的事件回调把 sender / args 都包成 Option，
@@ -278,12 +223,11 @@ mod win {
                     Ok(SystemMediaTransportControlsButton::Stop) => "stop",
                     _ => return Ok(()),
                 };
-                log(&format!("ButtonPressed: {name}"));
                 dispatch(&app, name);
                 Ok(())
             }
         });
-        log_subscribed("smtc.ButtonPressed", smtc.ButtonPressed(&on_button));
+        let _ = smtc.ButtonPressed(&on_button);
 
         // 通路二：CommandManager 的四个事件（CommandManager 没被关掉时走这条）。
         // 两条通路互斥，正常只会触发其中一条；去重逻辑兜住极端情况下的重复投递。
@@ -328,10 +272,10 @@ mod win {
             }
         });
         if let Some(cm) = cm.as_ref() {
-            log_subscribed("cm.PlayReceived", cm.PlayReceived(&on_play));
-            log_subscribed("cm.PauseReceived", cm.PauseReceived(&on_pause));
-            log_subscribed("cm.NextReceived", cm.NextReceived(&on_next));
-            log_subscribed("cm.PreviousReceived", cm.PreviousReceived(&on_prev));
+            let _ = cm.PlayReceived(&on_play);
+            let _ = cm.PauseReceived(&on_pause);
+            let _ = cm.NextReceived(&on_next);
+            let _ = cm.PreviousReceived(&on_prev);
         }
 
         // 保持这些对象存活到线程结束：SMTC 会话与事件订阅都挂在它们身上。
