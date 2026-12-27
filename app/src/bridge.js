@@ -109,13 +109,18 @@ export const bridge = {
     if (dirs.length) {
       try {
         const tracks = await invoke("scan_library", { dirs });
-        return tracks.map((t) => ({
-          ...t,
-          src: mediaUrl(t.src),
-          cover: /^https?:|^data:|^blob:|^stefmedia:/.test(t.cover || "") ? t.cover : mediaUrl(t.cover),
-          duration: t.duration ?? null,
-          lyrics: t.lyrics ?? null,
-        }));
+        return tracks.map((t) => {
+          const isUrl = /^https?:|^data:|^blob:|^stefmedia:/.test(t.cover || "");
+          return {
+            ...t,
+            // 原始本地封面路径：系统媒体 UI 的缩略图要用真实文件路径，不能用 stefmedia:// URL
+            coverPath: isUrl ? null : t.cover || null,
+            src: mediaUrl(t.src),
+            cover: isUrl ? t.cover : mediaUrl(t.cover),
+            duration: t.duration ?? null,
+            lyrics: t.lyrics ?? null,
+          };
+        });
       } catch (err) {
         console.warn("scan failed", err);
       }
@@ -143,5 +148,43 @@ export const bridge = {
   setFullscreen(on) {
     if (!T) return Promise.resolve();
     return invoke("win_set_fullscreen", { on }).catch(() => {});
+  },
+
+  /* ---------- 系统媒体控制（Windows SMTC） ---------- */
+  /* 只负责把状态发给 Rust；真实 WinRT 调用在 smtc.rs 里，浏览器里自动空转 */
+  smtc: {
+    meta(m) {
+      if (!T || !m) return;
+      invoke("smtc_meta", {
+        title: m.title || "",
+        artist: m.artist || "",
+        album: m.album || "",
+        cover: m.cover || null,
+      }).catch(() => {});
+    },
+    playing(on) {
+      if (!T) return;
+      invoke("smtc_playing", { playing: !!on }).catch(() => {});
+    },
+    timeline(pos, dur) {
+      if (!T) return;
+      invoke("smtc_timeline", { pos: Number(pos) || 0, dur: Number(dur) || 0 }).catch(() => {});
+    },
+  },
+
+  /* 订阅系统媒体键（播放/暂停/上一首/下一首/停止），返回取消订阅函数 */
+  onSmtcControl(fn) {
+    const ev = T && T.event;
+    if (!ev || typeof fn !== "function") return () => {};
+    let un = null;
+    ev
+      .listen("smtc-control", (e) => fn(e.payload))
+      .then((f) => {
+        un = f;
+      })
+      .catch(() => {});
+    return () => {
+      try { if (un) un(); } catch {}
+    };
   },
 };

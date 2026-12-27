@@ -878,12 +878,38 @@ function renderNowPlaying() {
   renderLabelArt(discAlbum, labelCover);
   $("#btnLike").classList.toggle("is-on", !!(t && S.liked.has(t.id)));
   updateDotDisplay();
+  smtcPushMeta(t, discAlbum);
 }
 
 function renderPlayState() {
   $("#btnPlay .ico").innerHTML = S.playing ? icons.pause : icons.play;
   stage.classList.toggle("is-playing", S.playing);
   $("#tonearm").classList.toggle("arm-down", S.armDown);
+  smtcPushPlaying();
+}
+
+/* ---------- 系统媒体控制（Windows SMTC） ----------
+ * 把曲目信息、播放态、进度推给系统媒体 UI；真实 WinRT 调用在 Rust 侧（smtc.rs）。
+ * 浏览器里 isDesktop 为假，全部空转。 */
+let lastSmtcTimeline = 0;
+function smtcPushMeta(t, album) {
+  if (!isDesktop || !bridge.smtc) return;
+  bridge.smtc.meta({
+    title: (t && t.title) || "StefMusic",
+    artist: (t && t.artist) || "",
+    album: (album && album.name) || (t && t.album) || "",
+    cover: (t && t.coverPath) || null,
+  });
+}
+function smtcPushPlaying() {
+  if (!isDesktop || !bridge.smtc) return;
+  bridge.smtc.playing(!!S.playing);
+}
+function smtcPushTimeline() {
+  if (!isDesktop || !bridge.smtc) return;
+  const t = S.tracks[S.index];
+  const dur = Number(audio.duration) || Number(t && t.duration) || 0;
+  bridge.smtc.timeline(Number(audio.currentTime) || 0, dur);
 }
 
 /* 唱片切换：旧唱片向下滑出渐隐，新唱片从上方滑入渐显 */
@@ -2216,6 +2242,11 @@ function tick(now) {
   if (now - lastTimeUi >= 100) {
     lastTimeUi = now;
     updateTimeDisplay();
+  }
+  // 每 1 秒把进度同步给系统媒体 UI，比界面 10fps 的刷新低得多就够
+  if (now - lastSmtcTimeline >= 1000) {
+    lastSmtcTimeline = now;
+    if (S.index >= 0) smtcPushTimeline();
   }
 
   // 元数据还没到时先记下进度，等时长可读再执行
@@ -6758,6 +6789,13 @@ async function boot() {
     }
   } catch {}
   bind();
+  // 系统媒体键接入：交给与界面按钮完全相同的一套逻辑执行
+  bridge.onSmtcControl((cmd) => {
+    if (cmd === "next") { step(1); return; }
+    if (cmd === "prev") { step(-1); return; }
+    if (cmd === "play") { if (!S.playing) togglePlay(); return; }
+    if (S.playing) togglePlay(); // pause / stop
+  });
 new MutationObserver(syncSearchEntry).observe(stage, { attributes: true, attributeFilter: ["class"] });
 syncSearchEntry();
 setLanguage(S.lang, { silent: true });
