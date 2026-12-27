@@ -31,6 +31,11 @@ jobs:
         if: hashFiles('app-icon.png') != ''
         run: npx --yes @tauri-apps/cli@2 icon app-icon.png
 
+      - name: Force refresh embedded icon
+        if: hashFiles('app-icon.png') != ''
+        working-directory: src-tauri
+        run: cargo clean -p stefmusic
+
       - name: Build NSIS installer and portable exe
         run: npx --yes @tauri-apps/cli@2 build --bundles nsis
 
