@@ -894,14 +894,15 @@ function renderPlayState() {
 let lastSmtcTimeline = 0;
 function smtcPushMeta(t, album) {
   if (!isDesktop || !bridge.smtc) return;
+  // 封面必须是磁盘上的真实文件路径：系统媒体 UI 读不了 stefmedia:// 协议 URL。
+  // bridge 为本地曲目保留了 coverPath；老数据没有该字段时回退判断 cover 本身是否为本地路径。
+  const raw = (t && (t.coverPath || t.cover)) || "";
+  const cover = /^(?:[a-zA-Z]:[\\/]|\/)/.test(raw) ? raw : null;
   bridge.smtc.meta({
     title: (t && t.title) || "StefMusic",
     artist: (t && t.artist) || "",
     album: (album && album.name) || (t && t.album) || "",
-    cover:
-      t && t.cover && /^(?:[a-zA-Z]:[\\/]|\/)/.test(t.cover)
-        ? t.cover
-        : null,
+    cover,
   });
 }
 function smtcPushPlaying() {
