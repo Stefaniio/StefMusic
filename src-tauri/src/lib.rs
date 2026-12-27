@@ -11,6 +11,7 @@ mod smtc;
 mod symsource;
 
 use std::fs;
+use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Mutex;
@@ -283,6 +284,64 @@ fn scan_one(path: &Path) -> Track {
         // startup is a large avoidable memory cost.
         lyrics: None,
     }
+}
+
+/// 单张网络封面的体积上限：超过基本是把整页或错误文件读进来了。
+const MAX_COVER_BYTES: u64 = 16 * 1024 * 1024;
+
+/// 下载在线封面并缓存成 cover-cache/{id}.img。
+/// 已有缓存直接复用；只接受图片字节，避免把错误页当成封面写进去。
+#[tauri::command]
+async fn fetch_cover(id: String, url: String) -> Result<String, String> {
+    tauri::async_runtime::spawn_blocking(move || fetch_cover_blocking(id, url))
+        .await
+        .map_err(|e| format!("task failed: {e}"))?
+}
+
+/// 真正的下载逻辑。网络 I/O 放到阻塞线程池里跑，别占着主线程让播放卡顿。
+fn fetch_cover_blocking(id: String, url: String) -> Result<String, String> {
+    let id = id.trim();
+    if id.is_empty() || !id.chars().all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '-') {
+        return Err("invalid id".into());
+    }
+    let url = url.trim();
+    if !(url.starts_with("https://") || url.starts_with("http://")) {
+        return Err("invalid url".into());
+    }
+
+    let out = cover_cache_dir().join(format!("{id}.img"));
+    if out.exists() {
+        return Ok(out.to_string_lossy().into_owned());
+    }
+
+    let resp = ureq::get(url)
+        .set("User-Agent", "Mozilla/5.0 (compatible; StefMusic)")
+        .set("Accept", "image/*")
+        .call()
+        .map_err(|e| format!("request failed: {e}"))?;
+    if resp.status() != 200 {
+        return Err(format!("http {}", resp.status()));
+    }
+
+    let mut buf = Vec::new();
+    resp.into_reader()
+        .take(MAX_COVER_BYTES)
+        .read_to_end(&mut buf)
+        .map_err(|e| format!("read failed: {e}"))?;
+    if buf.len() < 1024 {
+        return Err("cover too small".into());
+    }
+    let is_image = buf.starts_with(&[0x89, b'P', b'N', b'G'])
+        || buf.starts_with(&[0xFF, 0xD8])
+        || (buf.len() > 12 && &buf[0..4] == b"RIFF" && &buf[8..12] == b"WEBP")
+        || buf.starts_with(b"GIF8")
+        || buf.starts_with(b"BM");
+    if !is_image {
+        return Err("not an image".into());
+    }
+
+    fs::write(&out, &buf).map_err(|e| format!("write failed: {e}"))?;
+    Ok(out.to_string_lossy().into_owned())
 }
 
 fn scan_sync(dirs: &[String]) -> Result<Vec<Track>, String> {
@@ -685,6 +744,7 @@ pub fn run() {
         .invoke_handler(tauri::generate_handler![
             scan_library,
             track_lyrics,
+            fetch_cover,
             pick_folder,
             open_url,
             load_settings,

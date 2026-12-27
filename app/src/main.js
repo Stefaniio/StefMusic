@@ -31,7 +31,9 @@ const S = {
   lyricEls: [],
   lyricActive: -2,
   lyricToken: 0,
+  coverToken: 0,
   onlineLyrics: "off",
+  onlineCover: "fallback",
   lyricSource: "auto",
   customLyricSources: [],
   seeking: false,
@@ -2314,6 +2316,125 @@ function lyricCacheSet(track, res) {
   } catch {}
 }
 
+/* ---------------- 在线封面：只在曲目没有任何封面时补全 ---------------- */
+const COVER_CACHE_KEY = "stef.coverCache";
+
+function coverCacheLoad() {
+  try {
+    const v = JSON.parse(localStorage.getItem(COVER_CACHE_KEY) || "{}");
+    return v && typeof v === "object" ? v : {};
+  } catch {
+    return {};
+  }
+}
+
+function coverCacheGet(track) {
+  const cache = coverCacheLoad();
+  const key = `${track.artist || ""}|${track.title || ""}`;
+  return (cache[key] && cache[key].url) || null;
+}
+
+function coverCacheSet(track, url) {
+  try {
+    const cache = coverCacheLoad();
+    const key = `${track.artist || ""}|${track.title || ""}`;
+    cache[key] = { url, ts: Date.now() };
+    const entries = Object.entries(cache).sort((a, b) => (b[1].ts || 0) - (a[1].ts || 0));
+    localStorage.setItem(COVER_CACHE_KEY, JSON.stringify(Object.fromEntries(entries.slice(0, 200))));
+  } catch {}
+}
+
+/* 国内源优先（跟随歌词源）：网易云 -> QQ音乐 -> iTunes 兜底 */
+async function searchVkeysCover(platform, track) {
+  const title = String(track.title || "").trim();
+  const artist = String(track.artist || "").trim();
+  const cleanTitle = title.replace(/\s*[\(（\[【].*?[\)）\]】]/g, "").trim() || title;
+  const q = `${cleanTitle} ${artist}`.trim();
+  if (!q) return null;
+  const data = await fetchJson(
+    `https://api.vkeys.cn/v2/music/${platform}?word=${encodeURIComponent(q)}`,
+  );
+  if (!data || data.code !== 200 || !Array.isArray(data.data) || !data.data.length) return null;
+  const tn = normLyricKey(cleanTitle);
+  const an = normLyricKey(artist);
+  const rows = data.data.filter((x) => x && String(x.cover || "").trim());
+  if (!rows.length) return null;
+  const hit =
+    rows.find((x) => normLyricKey(x.song) === tn && (!an || normLyricKey(x.singer).includes(an))) ||
+    rows.find((x) => normLyricKey(x.song) === tn) ||
+    rows.find((x) => normLyricKey(x.song).includes(tn)) ||
+    rows[0];
+  return hit ? String(hit.cover || "").trim() || null : null;
+}
+
+async function searchItunesCover(track) {
+  const title = String(track.title || "").trim();
+  const artist = String(track.artist || "").trim();
+  const term = `${title} ${artist}`.trim();
+  if (!term) return null;
+  const data = await fetchJson(
+    `https://itunes.apple.com/search?term=${encodeURIComponent(term)}&entity=song&limit=5`,
+  );
+  if (!data || !Array.isArray(data.results) || !data.results.length) return null;
+  const tn = normLyricKey(title);
+  const an = normLyricKey(artist);
+  const hit =
+    data.results.find((x) => normLyricKey(x.trackName) === tn && (!an || normLyricKey(x.artistName).includes(an))) ||
+    data.results.find((x) => normLyricKey(x.trackName) === tn) ||
+    data.results[0];
+  const art = hit && hit.artworkUrl100;
+  if (!art) return null;
+  return String(art).replace(/\/\d+x\d+bb\.(jpg|png)$/i, "/600x600bb.jpg");
+}
+
+async function searchOnlineCover(track) {
+  const src = S.lyricSource || "auto";
+  if (src === "netease" || src === "tencent") return searchVkeysCover(src, track);
+  const cjk = /[\u4e00-\u9fff]/.test(`${track.title || ""}${track.artist || ""}`);
+  const tasks = cjk
+    ? [
+        () => searchVkeysCover("netease", track),
+        () => searchVkeysCover("tencent", track),
+        () => searchItunesCover(track),
+      ]
+    : [
+        () => searchItunesCover(track),
+        () => searchVkeysCover("netease", track),
+        () => searchVkeysCover("tencent", track),
+      ];
+  for (const task of tasks) {
+    const r = await task().catch(() => null);
+    if (r) return r;
+  }
+  return null;
+}
+
+/* 仅在曲目完全没有封面时抓取，不覆盖内嵌封面；抓到后写本机缓存并刷新界面 */
+async function maybeFetchCover(track) {
+  if (!track || !track.id || track.cover || track.demo) return;
+  if ((S.onlineCover || "fallback") === "off") return;
+  const token = ++S.coverToken;
+  let url = coverCacheGet(track);
+  if (!url) {
+    url = await searchOnlineCover(track).catch(() => null);
+    if (!url) return;
+    coverCacheSet(track, url);
+  }
+  if (token !== S.coverToken) return;
+  const cur = S.tracks[S.index];
+  if (cur !== track && (!cur || cur.id !== track.id)) return;
+  if (isDesktop) {
+    const got = await bridge.fetchCover(track.id, url);
+    if (!got || !got.url) return;
+    track.cover = got.url;
+    track.coverPath = got.path || null;
+  } else {
+    track.cover = url;
+  }
+  renderNowPlaying();
+  if (stage && stage.classList.contains("list-open")) renderList();
+}
+
 function lyricTextToLines(text, track) {
   const synced = parseLyricText(text);
   if (synced.length) return synced;
@@ -2528,6 +2649,7 @@ function renderCustomLyricSources() {
 
 function loadLyrics(track) {
   const token = ++S.lyricToken;
+  maybeFetchCover(track);
   const local = getLyrics(track);
   S.lyricLines = local;
   S.lyricActive = -2;
@@ -6242,6 +6364,16 @@ function bind() {
       );
     });
   }
+  const coverSel = $("#mineOnlineCover");
+  if (coverSel) {
+    coverSel.value = S.onlineCover || "fallback";
+    coverSel.addEventListener("change", () => {
+      S.onlineCover = coverSel.value;
+      try { localStorage.setItem("stef.onlineCover", S.onlineCover); } catch {}
+      if (S.onlineCover !== "off" && S.index >= 0) maybeFetchCover(S.tracks[S.index]);
+      toast(S.onlineCover === "off" ? "在线封面已关闭" : "缺失封面时将自动补全");
+    });
+  }
   const lyricSrcSel = $("#mineLyricSource");
   if (lyricSrcSel) {
     lyricSrcSel.value = S.lyricSource || "auto";
@@ -6777,6 +6909,7 @@ async function boot() {
       }
     } catch {}
     S.onlineLyrics = localStorage.getItem("stef.onlineLyrics") || "off";
+    S.onlineCover = localStorage.getItem("stef.onlineCover") || "fallback";
     S.lyricSource = localStorage.getItem("stef.lyricSource") || "auto";
     try {
       const raw = JSON.parse(localStorage.getItem("stef.customLyricSources") || "[]");

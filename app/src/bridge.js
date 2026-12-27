@@ -82,6 +82,17 @@ export const bridge = {
     }
   },
 
+  /* 下载在线封面到本机缓存；返回可直接显示的地址与真实文件路径 */
+  async fetchCover(id, url) {
+    if (!T || !id || !url) return null;
+    try {
+      const path = await invoke("fetch_cover", { id, url });
+      return path ? { path, url: mediaUrl(path) } : null;
+    } catch {
+      return null;
+    }
+  },
+
   openUrl(url) {
     if (T) {
       return invoke("open_url", { url }).catch(() => {
