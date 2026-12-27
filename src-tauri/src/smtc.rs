@@ -96,9 +96,7 @@ mod win {
     use super::{Cmd, TrackMeta};
     use tauri::Emitter;
     use windows::core::HSTRING;
-    use windows::Foundation::{
-        IAsyncOperation, TimeSpan, TypedEventHandler,
-    };
+    use windows::Foundation::{TimeSpan, TypedEventHandler};
     use windows::Media::Playback::MediaPlayer;
     use windows::Media::{
         MediaPlaybackStatus, MediaPlaybackType, SystemMediaTransportControls,
@@ -149,13 +147,17 @@ mod win {
         let _ = smtc.SetIsStopEnabled(true);
 
         // 系统媒体键 → 前端事件；前端收到后按自己的界面逻辑执行。
-        // 回调第二参是 &EventArgs 引用（不是 Option），直接读 Button()。
+        // 注意：windows crate 的事件回调把 sender / args 都包成 Option，
+        // 系统没给参数时是 None，必须先解包再读 Button()。
         let handler = TypedEventHandler::<
             SystemMediaTransportControls,
             SystemMediaTransportControlsButtonPressedEventArgs,
         >::new({
             let app = app.clone();
             move |_sender, args| {
+                let Some(args) = args.as_ref() else {
+                    return Ok(());
+                };
                 let name = match args.Button() {
                     Ok(SystemMediaTransportControlsButton::Play) => "play",
                     Ok(SystemMediaTransportControlsButton::Pause) => "pause",
@@ -261,7 +263,9 @@ mod win {
         tl.SetEndTime(end)?;
         tl.SetMinSeekTime(TimeSpan { Duration: 0 })?;
         tl.SetMaxSeekTime(end)?;
-        smtc.SetTimelineProperties(&tl)?;
+        // windows crate 0.59 中对应 WinRT 的 UpdateTimelineProperties；
+        // TimelineProperties 在这里只作为只读属性暴露，没有 SetTimelineProperties。
+        smtc.UpdateTimelineProperties(&tl)?;
         Ok(())
     }
 }
