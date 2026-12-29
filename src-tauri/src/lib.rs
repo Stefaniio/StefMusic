@@ -23,8 +23,10 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{Manager, WebviewWindow};
 
-/// symphonia 能解的常见格式。wma 不在此列（没有解码器，列出来只会点了不出声）。
-const AUDIO_EXT: [&str; 7] = ["mp3", "flac", "wav", "ogg", "m4a", "aac", "opus"];
+/// symphonia 能解的常见格式。列在这里的就一定解得开，杜绝"扫进库却点了不出声"。
+/// wma 无解码器；opus 在 symphonia 0.5 里没有对应解码器（见 Cargo.toml），
+/// 一并排除，等接入解码器后再放回。
+const AUDIO_EXT: [&str; 6] = ["mp3", "flac", "wav", "ogg", "m4a", "aac"];
 
 #[derive(Serialize, Clone)]
 pub struct Track {
@@ -112,15 +114,37 @@ fn fallback_meta(path: &Path) -> (String, String, String) {
     }
 }
 
-/// 路径 FNV-1a 哈希，用作封面缓存文件名。同一文件在不同曲库里 ID 稳定。
-fn hash_id(path: &Path) -> String {
-    let s = path.to_string_lossy();
+/// 字符串 FNV-1a 哈希，输出 16 位十六进制，可安全用作文件名。
+fn fnv1a(s: &str) -> u64 {
     let mut h: u64 = 0xcbf2_9ce4_8422_2325;
     for b in s.as_bytes() {
         h ^= *b as u64;
         h = h.wrapping_mul(0x0000_0100_0000_01b3);
     }
-    format!("{h:016x}")
+    h
+}
+
+fn hash_str(s: &str) -> String {
+    format!("{:016x}", fnv1a(s))
+}
+
+/// 曲目标识：标签齐全时用"标题｜艺人｜专辑｜时长"指纹，文件改名或挪库后 ID 不变，
+/// 封面缓存 / 收藏 / 播放记录都不会因此失联；只有完全读不到标签时才退回路径哈希。
+fn make_id(
+    title: &str,
+    artist: &str,
+    album: &str,
+    duration: Option<f64>,
+    has_tags: bool,
+    path: &Path,
+) -> String {
+    if has_tags {
+        let ms = duration.map(|d| (d * 1000.0).round() as i64).unwrap_or(-1);
+        // 用不可见的 0x01 分隔，避免"标题+艺人"这种拼接产生歧义。
+        hash_str(&format!("{title}\u{1}{artist}\u{1}{album}\u{1}{ms}"))
+    } else {
+        hash_str(&path.to_string_lossy())
+    }
 }
 
 /// 绿色版：配置与封面缓存都放在 exe 旁边（AppData 在某些权限策略下不可写）。
@@ -264,14 +288,16 @@ fn lrc_for(path: &Path) -> Option<String> {
 }
 
 fn scan_one(path: &Path) -> Track {
-    let id = hash_id(path);
-    let (mut title, mut artist, mut album) = fallback_meta(path);
+    let (fb_title, fb_artist, fb_album) = fallback_meta(path);
+    let mut title = fb_title.clone();
+    let mut artist = fb_artist.clone();
+    let mut album = fb_album.clone();
     let mut duration = None;
     let mut track_no = None;
     let mut disc_no = None;
-    let cover;
 
-    if let Ok(tagged) = lofty::read_from_path(path) {
+    let tagged = lofty::read_from_path(path).ok();
+    if let Some(tagged) = tagged.as_ref() {
         let secs = tagged.properties().duration().as_secs_f64();
         if secs > 0.0 {
             duration = Some(secs);
@@ -298,11 +324,13 @@ fn scan_one(path: &Path) -> Track {
             track_no = tag.track();
             disc_no = tag.disk();
         }
-
-        cover = cover_for(path, Some(&tagged), &id);
-    } else {
-        cover = cover_for(path, None, &id);
     }
+
+    // 读到过标签才算"有标签"，此时 id 走标签指纹；否则退回路径哈希。
+    let has_tags = title != fb_title || artist != fb_artist || album != fb_album;
+    let id = make_id(&title, &artist, &album, duration, has_tags, path);
+
+    let cover = cover_for(path, tagged.as_ref(), &id);
 
     Track {
         id,
@@ -379,6 +407,47 @@ fn fetch_cover_blocking(id: String, url: String) -> Result<String, String> {
     Ok(out.to_string_lossy().into_owned())
 }
 
+/// 专辑分组键：专辑名缺失（"未知专辑"）时退回歌名，与前端专辑视图的分组口径一致。
+fn album_key(t: &Track) -> String {
+    let album = t.album.trim();
+    if album.is_empty() || album == "未知专辑" {
+        t.title.clone()
+    } else {
+        album.to_string()
+    }
+}
+
+/// 把曲库按专辑聚拢：专辑之间保持"在文件顺序里首次出现"的先后，
+/// 专辑内部按碟号 → 音轨号 → 路径排序。
+/// 这样"播完一张专辑接下一张"才成立，界面上的 U / C / P 三档专辑播放模式也随之生效。
+fn album_sort(tracks: Vec<Track>) -> Vec<Track> {
+    use std::collections::HashMap;
+
+    let mut keyed: Vec<(String, Track)> = tracks
+        .into_iter()
+        .map(|t| (album_key(&t), t))
+        .collect();
+
+    let mut first_seen: HashMap<String, usize> = HashMap::new();
+    for (i, (key, _)) in keyed.iter().enumerate() {
+        first_seen.entry(key.clone()).or_insert(i);
+    }
+
+    keyed.sort_by(|a, b| {
+        first_seen[&a.0]
+            .cmp(&first_seen[&b.0])
+            .then_with(|| a.1.disc_no.unwrap_or(1).cmp(&b.1.disc_no.unwrap_or(1)))
+            .then_with(|| {
+                a.1.track_no
+                    .unwrap_or(u32::MAX)
+                    .cmp(&b.1.track_no.unwrap_or(u32::MAX))
+            })
+            .then_with(|| a.1.path.cmp(&b.1.path))
+    });
+
+    keyed.into_iter().map(|(_, t)| t).collect()
+}
+
 fn scan_sync(dirs: &[String]) -> Result<Vec<Track>, String> {
     let mut files = Vec::new();
     for dir in dirs {
@@ -389,7 +458,8 @@ fn scan_sync(dirs: &[String]) -> Result<Vec<Track>, String> {
     }
     files.sort();
     files.dedup();
-    Ok(files.iter().map(|p| scan_one(p)).collect())
+    let tracks: Vec<Track> = files.iter().map(|p| scan_one(p)).collect();
+    Ok(album_sort(tracks))
 }
 
 #[tauri::command]
@@ -1002,4 +1072,81 @@ fn init_window(app: &tauri::App) -> tauri::Result<()> {    // WebView2 用户数
         let _ = wc.set_focus();
     });
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn t(album: &str, title: &str, disc: Option<u32>, no: Option<u32>, path: &str) -> Track {
+        Track {
+            id: String::new(),
+            title: title.to_string(),
+            artist: "A".to_string(),
+            album: album.to_string(),
+            track_no: no,
+            disc_no: disc,
+            cover: None,
+            src: path.to_string(),
+            path: path.to_string(),
+            duration: Some(1.0),
+            lyrics: None,
+        }
+    }
+
+    #[test]
+    fn album_sort_groups_albums() {
+        // 两张专辑的文件名交错，模拟"同一文件夹里放多张专辑"。
+        let input = vec![
+            t("叶惠美", "叶1", None, Some(1), "/m/01-叶.mp3"),
+            t("七里香", "七1", None, Some(1), "/m/01-七.mp3"),
+            t("七里香", "七2", None, Some(2), "/m/02-七.mp3"),
+            t("叶惠美", "叶2", None, Some(2), "/m/02-叶.mp3"),
+            t("七里香", "七3", None, Some(3), "/m/03-七.mp3"),
+            t("叶惠美", "叶3", None, Some(3), "/m/03-叶.mp3"),
+        ];
+        let out = album_sort(input);
+        let titles: Vec<&str> = out.iter().map(|x| x.title.as_str()).collect();
+        assert_eq!(titles, vec!["叶1", "叶2", "叶3", "七1", "七2", "七3"]);
+    }
+
+    #[test]
+    fn album_sort_orders_by_disc_then_track() {
+        let input = vec![
+            t("X", "d2t1", Some(2), Some(1), "/m/a.mp3"),
+            t("X", "d1t2", Some(1), Some(2), "/m/b.mp3"),
+            t("X", "d1t1", Some(1), Some(1), "/m/c.mp3"),
+        ];
+        let out = album_sort(input);
+        let titles: Vec<&str> = out.iter().map(|x| x.title.as_str()).collect();
+        assert_eq!(titles, vec!["d1t1", "d1t2", "d2t1"]);
+    }
+
+    #[test]
+    fn unknown_album_keeps_first_seen_order() {
+        let input = vec![
+            t("未知专辑", "B", None, None, "/m/b.mp3"),
+            t("未知专辑", "A", None, None, "/m/a.mp3"),
+        ];
+        let out = album_sort(input);
+        assert_eq!(out[0].title, "B");
+    }
+
+    #[test]
+    fn make_id_is_stable_across_rename_and_move() {
+        let a = make_id("T", "Ar", "Al", Some(3.0), true, std::path::Path::new("/x/1.mp3"));
+        let b = make_id("T", "Ar", "Al", Some(3.0), true, std::path::Path::new("/y/renamed.mp3"));
+        assert_eq!(a, b);
+        let c = make_id("T", "Ar", "Al2", Some(3.0), true, std::path::Path::new("/x/1.mp3"));
+        assert_ne!(a, c);
+    }
+
+    #[test]
+    fn make_id_falls_back_to_path_without_tags() {
+        let a = make_id("x", "y", "未知专辑", None, false, std::path::Path::new("/p/a.mp3"));
+        let b = make_id("x", "y", "未知专辑", None, false, std::path::Path::new("/p/a.mp3"));
+        let c = make_id("x", "y", "未知专辑", None, false, std::path::Path::new("/p/b.mp3"));
+        assert_eq!(a, b);
+        assert_ne!(a, c);
+    }
 }

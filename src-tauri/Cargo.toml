@@ -1,6 +1,6 @@
 [package]
 name = "stefmusic"
-version = "0.1.1"
+version = "0.1.2"
 description = "StefMusic - 拟物黑胶本地音乐播放器"
 authors = ["Stefanie"]
 edition = "2021"
@@ -24,7 +24,20 @@ serde_json = "1"
 lofty = "0.22"
 image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp"] }
 rodio = "0.20"
-symphonia = { version = "0.5", features = ["flac", "mp3", "vorbis", "wav", "aac"] }
+# 解码特性按"实际可播"配置：isomp4 + aac 覆盖 M4A(AAC)，alac 覆盖 M4A(ALAC)，
+# ogg 提供 OGG 容器（vorbis 只是解码器），pcm 覆盖 WAV / 裸 PCM。
+# symphonia 0.5 没有 opus 解码器，因此 opus 不在可播列表里（见 AUDIO_EXT）。
+symphonia = { version = "0.5", features = [
+    "aac",
+    "alac",
+    "flac",
+    "isomp4",
+    "mp3",
+    "ogg",
+    "pcm",
+    "vorbis",
+    "wav",
+] }
 rfd = "0.15"
 ureq = "2"
 
