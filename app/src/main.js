@@ -985,6 +985,31 @@ function sortAlbumTracks(indices, tracks) {
     .map((x) => x.i);
 }
 
+// 把曲库按专辑聚拢：专辑之间保持原有先后，专辑内按碟号 / 曲序排列。
+// 修复同一文件夹里多张专辑交错、非随机切歌时在不同专辑间乱跳的问题。
+// 分组键与专辑视图 buildAlbums 完全一致（纯专辑名；无专辑名的按歌名各自成组），
+// 让“界面上是一张专辑”与“播放时是一段连续队列”始终对得上。
+function reorderByAlbum(tracks) {
+  const groups = new Map();
+  for (const t of tracks) {
+    const key = t.album && t.album !== "未知专辑" ? t.album : t.title;
+    if (!groups.has(key)) groups.set(key, []);
+    groups.get(key).push(t);
+  }
+  const out = [];
+  for (const g of groups.values()) {
+    g.sort((a, b) => {
+      const da = Number.isFinite(a.disc_no) && a.disc_no > 0 ? a.disc_no : 1;
+      const db = Number.isFinite(b.disc_no) && b.disc_no > 0 ? b.disc_no : 1;
+      const ta = Number.isFinite(a.track_no) && a.track_no > 0 ? a.track_no : Number.MAX_SAFE_INTEGER;
+      const tb = Number.isFinite(b.track_no) && b.track_no > 0 ? b.track_no : Number.MAX_SAFE_INTEGER;
+      return da - db || ta - tb;
+    });
+    out.push(...g);
+  }
+  return out;
+}
+
 function buildAlbums(tracks) {
   const map = new Map();
   tracks.forEach((t, i) => {
@@ -5288,7 +5313,7 @@ async function reloadLibraryFromDirs() {
   const oldId = S.tracks[S.index]?.id;
   const oldAlbumName = S.albums[S.album]?.name;
   const tracks = await bridge.library();
-  S.tracks = tracks || [];
+  S.tracks = reorderByAlbum(tracks || []);
   S.albums = buildAlbums(S.tracks);
   applyAlbumEdits();
   initBoards();
@@ -6974,7 +6999,7 @@ setLanguage(S.lang, { silent: true });
   updateCurrentButton();
   applyCabNameSetting();
 
-  S.tracks = (await bridge.library()) ?? [];
+  S.tracks = reorderByAlbum((await bridge.library()) ?? []);
   S.albums = buildAlbums(S.tracks);
   S.colors = loadColors();
   try {
