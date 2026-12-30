@@ -1,5 +1,26 @@
 # Changelog
 
+## 0.1.3 - 2026-12-30
+
+Cabinet-aware album advance, plus a one-track / list repeat choice.
+
+- New "Album advance" setting (`stef.albumScope`): `cabinet` walks the albums of
+  the current cabinet in shelf order and wraps back to the cabinet's first album
+  without ever crossing into another cabinet; `cabinetNext` chains cabinets (last
+  cabinet wraps to the first); `library` keeps the previous global album order.
+  Empty albums, such as "Favorites" with nothing liked yet, are skipped instead of
+  stalling playback at the head of a cabinet.
+- The silver repeat switch keeps its single job (repeat on / off). The repeat
+  arrow beside it is now clickable and switches between one-track repeat and list
+  repeat (repeat the current album), with a `1` badge for one-track repeat; it
+  never changes the switch state. `stef.repeatMode` is persisted, and the choice
+  is mirrored by the U / C / P buttons of the playlist view (C = repeat on + list).
+- `S.repeat` used to mean both "repeat enabled" and "repeat one track"; the two
+  are now separate, so turning list repeat on no longer restarts the same track.
+  `stef.albumMode` is persisted as well.
+- The decision logic lives in `app/src/queue.js` as a pure function, covered by
+  `app/tests/queue.test.mjs`.
+
 ## 0.1.2 - 2026-12-29
 
 Album-ordered playback queue and library robustness pass.

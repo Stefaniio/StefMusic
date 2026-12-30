@@ -596,6 +596,36 @@
 .sw .ico { width: 22px; height: 22px; }
 .sw.on { color: #c9cdd2; }
 
+/* 循环箭头本身就是第三个档位：不循环 → 单曲（角标 1）→ 列表循环 */
+.ico-btn {
+  position: relative;
+  width: 22px; height: 22px;
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: inherit;
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: color 0.18s, transform 0.12s;
+}
+.ico-btn .ico { display: block; }
+.ico-btn:hover { color: #eef2f6; }
+.ico-btn:active { transform: scale(0.9); }
+.ico-btn:focus-visible { outline: 1px solid rgba(255, 255, 255, 0.5); outline-offset: 2px; }
+.sw.mode-one .ico-btn::after {
+  content: "1";
+  position: absolute;
+  right: -2px; bottom: -3px;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+  color: inherit;
+  text-shadow: 0 1px 2px rgba(0, 0, 0, 0.9);
+  pointer-events: none;
+}
+
 /* 鎸囩ず鐏棌鍦ㄦ粦鍧椾笅闈紝鎷ㄥ紑鍚庢墠闇插嚭鏉?*/
 .led {
   position: absolute;

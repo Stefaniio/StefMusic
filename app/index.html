@@ -102,7 +102,9 @@
 
           <div class="switches">
             <div class="sw" data-sw="repeat" title="循环播放 (G)">
-              <span class="ico" data-icon="repeat"></span>
+              <button class="ico-btn" type="button" title="单曲循环 / 列表循环之间切换（循环开关打开后生效）（G）">
+                <span class="ico" data-icon="repeat"></span>
+              </button>
               <button class="toggle"><span class="led"></span><span class="cap"></span></button>
             </div>
             <div class="sw" data-sw="shuffle" title="随机播放 (R)">
@@ -157,7 +159,7 @@
           <!-- 专辑播放模式：播完此专辑 → 下一张 / 循环 / 停止 -->
           <div class="album-mode" id="albumMode">
             <button class="mode-btn is-on" data-mode="next" title="播完此专辑，播放下一专辑">U</button>
-            <button class="mode-btn" data-mode="loop" title="此专辑循环">C</button>
+            <button class="mode-btn" data-mode="loop" title="列表循环：此专辑播完从头再来">C</button>
             <button class="mode-btn" data-mode="stop" title="播完此专辑停止">P</button>
             <button class="mode-btn mode-add" id="btnAddLibrary" title="添加乐库">+</button>
           </div>
@@ -336,6 +338,15 @@
                 <option value="all">整个音乐库</option>
               </select>
             </div>
+            <div class="mine-row">
+              <span>专辑播放范围</span>
+              <select class="mine-select" id="mineAlbumScope">
+                <option value="cabinet">同柜循环（不出本柜）</option>
+                <option value="cabinetNext">跨柜顺序播放</option>
+                <option value="library">全部专辑顺序</option>
+              </select>
+            </div>
+            <div class="mine-dir">「播完此专辑播下一张」按这里的范围续播：同柜循环只在本柜子里按顺序走，播完回到本柜第一张；跨柜顺序会一个柜子接着一个柜子，最后一柜播完回到第一柜。单曲循环 / 列表循环时不受影响。</div>
             <div class="mine-row">
               <span>窗口置顶</span>
               <select class="mine-select" id="mineTop">

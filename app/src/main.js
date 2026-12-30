@@ -3,6 +3,7 @@ import { bridge, isDesktop } from "./bridge.js";
 import { getLyrics, lyricIndexAt, parseLyricText } from "./lyrics.js";
 import * as eq from "./eq.js";
 import { createPlayer } from "./player.js";
+import { nextAlbumIndex, normalizeAlbumScope } from "./queue.js";
 import { LANG_KEY, getInitialLang, translateString } from "./i18n.js";
 
 const $ = (sel, root = document) => root.querySelector(sel);
@@ -25,6 +26,7 @@ const S = {
   playing: false,
   volume: 0.7,
   repeat: false,
+  repeatMode: "one",
   shuffle: false,
   lyrics: false,
   lyricLines: [],
@@ -38,6 +40,7 @@ const S = {
   customLyricSources: [],
   seeking: false,
   albumMode: "next",
+  albumScope: "cabinet",
   statsRange: "week",
   boards: [],
   colors: [],
@@ -1613,7 +1616,7 @@ function togglePlay() {
 
 function step(dir, auto = false) {
   if (!S.tracks.length) return;
-  if (auto && S.repeat) { audio.currentTime = 0; audio.play(); return; }
+  if (auto && S.repeat && repeatMode() === "one") { audio.currentTime = 0; audio.play(); return; }
   // 自动播到当前专辑最后一首：按 U/C/P 模式处理
   if (auto) {
     const a = S.albums[S.album];
@@ -1631,7 +1634,20 @@ function step(dir, auto = false) {
         playAt(a.tracks[0], { album: S.album });
         return;
       }
-      const na = (S.album + 1) % S.albums.length;
+      const na = nextAlbumIndex({
+        boards: S.boards,
+        albums: S.albums,
+        current: S.album,
+        scope: S.albumScope,
+      });
+      if (na < 0 || !S.albums[na]?.tracks?.length) {
+        audio.pause();
+        S.playing = false;
+        S.armDown = false;
+        setArmAngle(0);
+        renderPlayState();
+        return;
+      }
       playAt(S.albums[na].tracks[0], { album: na });
       return;
     }
@@ -1681,6 +1697,73 @@ function step(dir, auto = false) {
       ? S.playingAlbum
       : null;
   playAt(next, { album: ctx, dir });
+}
+
+/* ---------------- 循环：银色开关管开 / 关，箭头管单曲 / 列表 ---------------- */
+/* 开关只有「循环开 / 循环关」两种状态；箭头点一下在单曲循环和列表循环之间切，
+ * 列表循环 = 本专辑内循环（播完最后一首再从第一首来），和列表界面的 C 档等价。 */
+const REPEAT_MODES = ["one", "list"];
+const REPEAT_LABELS = { one: "单曲循环", list: "列表循环" };
+
+function repeatMode() {
+  return S.repeatMode === "list" ? "list" : "one";
+}
+
+/* 单曲 / 列表决定 albumMode 的取值，避免开关与列表界面的三档打架 */
+function applyRepeatToAlbumMode() {
+  if (S.repeat && repeatMode() === "list") S.albumMode = "loop";
+  else if (S.albumMode === "loop") S.albumMode = "next";
+  try {
+    localStorage.setItem("stef.repeat", S.repeat ? "1" : "0");
+    localStorage.setItem("stef.repeatMode", repeatMode());
+    localStorage.setItem("stef.albumMode", S.albumMode);
+  } catch {}
+}
+
+/* 开关：只负责开 / 关循环 */
+function setRepeat(on) {
+  S.repeat = !!on;
+  applyRepeatToAlbumMode();
+  syncLoopUI();
+  return S.repeat;
+}
+
+/* 箭头：只负责单曲 / 列表，不碰开关的开与关 */
+function setRepeatMode(mode) {
+  S.repeatMode = mode === "list" ? "list" : "one";
+  applyRepeatToAlbumMode();
+  syncLoopUI();
+  return S.repeatMode;
+}
+
+/* 指示灯、箭头角标、列表界面的 U C P 三档都从这一个状态推导 */
+function syncLoopUI() {
+  const mode = repeatMode();
+  const sw = $('.sw[data-sw="repeat"]');
+  if (sw) {
+    sw.classList.toggle("on", S.repeat);
+    sw.classList.toggle("mode-one", mode === "one");
+    sw.classList.toggle("mode-list", mode === "list");
+    const btn = sw.querySelector(".ico-btn");
+    if (btn) {
+      btn.dataset.mode = mode;
+      const label = S.repeat ? `循环：${REPEAT_LABELS[mode]}（G）` : `循环：${REPEAT_LABELS[mode]}（循环已关）（G）`;
+      btn.title = S.lang === "en" ? translateString(label) : label;
+      btn.setAttribute("aria-label", btn.title);
+    }
+  }
+  $$(".album-mode .mode-btn").forEach((x) =>
+    x.classList.toggle("is-on", x.dataset.mode === S.albumMode),
+  );
+}
+
+/* 专辑播放范围：同柜顺序 / 跨柜顺序 / 全库顺序 */
+function setAlbumScope(scope) {
+  S.albumScope = normalizeAlbumScope(scope);
+  try { localStorage.setItem("stef.albumScope", S.albumScope); } catch {}
+  const sel = $("#mineAlbumScope");
+  if (sel && sel.value !== S.albumScope) sel.value = S.albumScope;
+  return S.albumScope;
 }
 
 /* ---------------- 进度 / 音量 ---------------- */
@@ -5914,6 +5997,12 @@ function bind() {
     const key = sw.dataset.sw;
     sw.classList.toggle("on", Boolean(S[key]));
     sw.querySelector(".toggle").addEventListener("click", () => {
+      if (key === "repeat") {
+        // 循环开关只管开 / 关，循环方式由箭头决定
+        const on = setRepeat(!sw.classList.contains("on"));
+        toast(on ? `循环已开（${REPEAT_LABELS[repeatMode()]}）` : "循环已关");
+        return;
+      }
       const on = !sw.classList.contains("on");
       sw.classList.toggle("on", on);
       S[key] = on;
@@ -5925,6 +6014,19 @@ function bind() {
         if (on) renderLyrics();
       }
     });
+    if (key === "repeat") {
+      // 箭头只管循环方式：单曲 ⇄ 列表，开关的开 / 关不受影响
+      const ico = sw.querySelector(".ico-btn");
+      ico?.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const mode = setRepeatMode(repeatMode() === "one" ? "list" : "one");
+        toast(
+          S.repeat
+            ? `循环方式：${REPEAT_LABELS[mode]}`
+            : `循环方式：${REPEAT_LABELS[mode]}（循环已关，拨开关才生效）`,
+        );
+      });
+    }
   }
 
   $("#btnList").addEventListener("click", () => {
@@ -5935,11 +6037,24 @@ function bind() {
 
   $$(".album-mode .mode-btn").forEach((b) => {
     b.addEventListener("click", () => {
-      if (!b.dataset.mode) return;
-      S.albumMode = b.dataset.mode;
-      $$(".album-mode .mode-btn").forEach((x) =>
-        x.classList.toggle("is-on", x.dataset.mode === S.albumMode),
-      );
+      const target = b.dataset.mode;
+      if (!target) return;
+      // C 档就是「循环开 + 列表循环」；U / P 档是「循环关 + 播完下一张 / 停止」
+      if (target === "loop") {
+        setRepeatMode("list");
+        setRepeat(true);
+      } else {
+        setRepeat(false);
+        S.albumMode = target;
+        try { localStorage.setItem("stef.albumMode", target); } catch {}
+        syncLoopUI();
+      }
+      const label = {
+        next: "播完此专辑，按播放范围播下一张",
+        loop: "列表循环：此专辑播完从头再来",
+        stop: "播完此专辑停止",
+      }[target];
+      if (label) toast(label);
     });
   });
   $("#btnAddLibrary")?.addEventListener("click", (e) => {
@@ -6304,6 +6419,18 @@ function bind() {
       try { localStorage.setItem("stef.shuffleScope", S.shuffleScope); } catch {}
       const label = { album: "当前专辑内", board: "当前柜板内", all: "整个音乐库" }[S.shuffleScope];
       toast(`随机范围：${label}`);
+    });
+  }
+  const SCOPE_NAMES = {
+    cabinet: "同柜循环（不出本柜）",
+    cabinetNext: "跨柜顺序播放",
+    library: "全部专辑顺序",
+  };
+  const scopeSel = $("#mineAlbumScope");
+  if (scopeSel) {
+    scopeSel.value = S.albumScope;
+    scopeSel.addEventListener("change", () => {
+      toast(`专辑播放范围：${SCOPE_NAMES[setAlbumScope(scopeSel.value)]}`);
     });
   }
   const SKIN_NAMES = { dark: "曜石黑", white: "烤漆白", walnut: "胡桃木", silver: "银灰" };
@@ -6906,8 +7033,11 @@ function bind() {
       case "KeyG":
         if (e.repeat) return;
         stop();
-        flipSwitch("repeat");
-        toast(S.repeat ? "循环播放已开" : "循环播放已关");
+        toast(
+          setRepeat(!S.repeat)
+            ? `循环已开（${REPEAT_LABELS[repeatMode()]}）`
+            : "循环已关",
+        );
         break;
       case "KeyZ":
         if (e.repeat) return;
@@ -6950,6 +7080,11 @@ async function boot() {
       const v = localStorage.getItem(`stef.${key}`);
       if (v != null) S[key] = v === "1";
     }
+    S.repeatMode = localStorage.getItem("stef.repeatMode") === "list" ? "list" : "one";
+    const am = localStorage.getItem("stef.albumMode");
+    if (am === "next" || am === "loop" || am === "stop") S.albumMode = am;
+    S.albumScope = normalizeAlbumScope(localStorage.getItem("stef.albumScope"));
+    applyRepeatToAlbumMode(); // 开关关着时不能残留“列表循环”，开关开着时要把列表循环落实
     const sr = localStorage.getItem("stef.statsRange") || "week";
     S.statsRange = sr === "month" ? "week" : ["week", "year", "years"].includes(sr) ? sr : "week";
     const fadePref = localStorage.getItem("stef.fade");
@@ -6985,6 +7120,8 @@ async function boot() {
     }
   } catch {}
   bind();
+  syncLoopUI();
+  setAlbumScope(S.albumScope);
   // 系统媒体键接入：交给与界面按钮完全相同的一套逻辑执行
   bridge.onSmtcControl((cmd) => {
     if (cmd === "next") { step(1); return; }
